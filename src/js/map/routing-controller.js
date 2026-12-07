@@ -13,6 +13,7 @@ const fitMarginPx = 40;
 // when ORS returned no usable elevation, in which case the ORS estimate is shown instead.
 const din33466Timing = {
     label: "Hiking time",
+    method: "DIN 33466",
     estimate: ({ distance, ascent, descent }) => (hasElevation({ ascent, descent })
         ? estimateHikingDuration({ distanceMeters: distance, ascentMeters: ascent, descentMeters: descent })
         : null)
@@ -58,7 +59,7 @@ function formatRouteTime(profile, { distance = 0, duration = 0, ascent, descent 
     const { timing } = profileInfo(profile);
     const seconds = timing.estimate({ distance, ascent, descent });
     if (seconds !== null) {
-        return { label: timing.label, value: formatDuration(seconds), hikingGuide: timing === din33466Timing };
+        return { label: timing.label, value: formatDuration(seconds), method: timing.method };
     }
     return { label: null, value: `${formatDuration(duration)} est.` };
 }

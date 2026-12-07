@@ -10,6 +10,7 @@
 ### Changed
 
 - Route point lists use labels in place of coordinates. Every selected point can be removed with a touch-friendly trash button.
+- The hiking time guide is now a controller factory with unit tests. The timing method name is defined once on the timing profile.
 
 ### Fixed
 

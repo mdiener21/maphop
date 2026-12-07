@@ -10,7 +10,7 @@ import { baseMapConfigs } from "./map/base-map-registry.js";
 import { getMapPageDom } from "./map/dom.js";
 import { createFavoritesOverlay, createPinImageData } from "./map/favorites-overlay.js";
 import { createFavoritesPanel } from "./map/favorites-panel.js";
-import { connectHikingTimeGuide } from "./map/hiking-time-guide.js";
+import { createHikingTimeGuideController } from "./map/hiking-time-guide.js";
 import { createInstallPromptController } from "./map/install-prompt-controller.js";
 import { createMenuController } from "./map/menu-controller.js";
 import { createPlaceSearchController } from "./map/place-search-controller.js";
@@ -288,7 +288,10 @@ document.addEventListener("click", (event) => {
 registerScopedServiceWorker();
 installPromptController.init();
 menuController.initializeSections();
-connectHikingTimeGuide(dom.hikingTimeGuide, [dom.routingPanel.duration, dom.routeSummary.duration]);
+createHikingTimeGuideController({
+    ...dom.hikingTimeGuide,
+    durationFields: [dom.routingPanel.duration, dom.routeSummary.duration]
+}).init();
 
 let sharedLocationMarker = null;
 
