@@ -330,6 +330,8 @@ describe("routing controller", () => {
         expect(summary.duration.textContent).toBe("9 min est.");
         expect(panel.distance.textContent).toBe("Distance: 1.2 km");
         expect(panel.duration.textContent).toBe("Time: 9 min est.");
+        expect(summary.duration.querySelector("a")).toBeNull();
+        expect(panel.duration.querySelector("a")).toBeNull();
         expect(panel.distance.hidden).toBe(false);
     });
 
@@ -364,6 +366,11 @@ describe("routing controller", () => {
         await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
         expect(summary.duration.textContent).toBe("Hiking time (DIN 33466): 4 h 2 min");
         expect(panel.duration.textContent).toBe("Hiking time (DIN 33466): 4 h 2 min");
+        for (const duration of [summary.duration, panel.duration]) {
+            const link = duration.querySelector('a[aria-haspopup="dialog"]');
+            expect(link?.textContent).toBe("DIN 33466");
+            expect(link?.getAttribute("href")).toBe("#hikingTimeGuide");
+        }
         expect(summary.root.dataset.profileIcon).toBe("foot");
         expect(summary.elevation.hidden).toBe(false);
         expect(summary.elevation.textContent).toBe("↑ 900 m / ↓ 13 m");
@@ -390,6 +397,8 @@ describe("routing controller", () => {
         await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
         expect(summary.duration.textContent).toBe("Riding time (est.): 1 h 39 min");
         expect(panel.duration.textContent).toBe("Riding time (est.): 1 h 39 min");
+        expect(summary.duration.querySelector("a")).toBeNull();
+        expect(panel.duration.querySelector("a")).toBeNull();
         expect(summary.duration.textContent).not.toContain("1 h 0 min");
         expect(summary.root.dataset.profileIcon).toBe("bike");
         expect(summary.elevation.textContent).toBe("↑ 900 m / ↓ 900 m");

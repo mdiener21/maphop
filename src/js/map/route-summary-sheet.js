@@ -1,3 +1,5 @@
+import { renderRouteDuration } from "./hiking-time-guide.js";
+
 // Route Summary Sheet (#routeSummary): renders a calculated route, handles
 // show/hide/dismiss, expand/collapse by tap or swipe (phones only), the point
 // list, the Fit route / Edit / Clear actions, and publishes its live height.
@@ -55,7 +57,7 @@ export function createRouteSummarySheet({ summary, onFit = () => {}, onEdit = ()
         summary.root.dataset.profileIcon = icon;
         summary.profile.textContent = profileLabel;
         summary.distance.textContent = distance;
-        summary.duration.textContent = duration;
+        renderRouteDuration(summary.duration, duration);
         summary.elevation.textContent = elevation ?? "";
         summary.elevation.hidden = !elevation;
         summary.roundTrip.textContent = roundTrip;
@@ -88,15 +90,15 @@ export function createRouteSummarySheet({ summary, onFit = () => {}, onEdit = ()
         return isDesktop() ? 0 : height;
     }
 
-    // Buttons inside the header (×) keep their own action.
-    function isOtherButton(target) {
-        const button = target.closest?.("button");
-        return Boolean(button) && button !== summary.toggle;
+    // Interactive controls inside the header keep their own action.
+    function isHeaderControl(target) {
+        const control = target.closest?.("button, a");
+        return Boolean(control) && control !== summary.toggle;
     }
 
     // On desktop the toggle is hidden and the card is always expanded.
     function ignoresGesture(target) {
-        return isDesktop() || isOtherButton(target);
+        return isDesktop() || isHeaderControl(target);
     }
 
     function toggleExpanded(event) {

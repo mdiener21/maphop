@@ -59,6 +59,18 @@ test('production build paints the route red with a white outline', async ({ page
         return red(pixel(360)) && white(pixel(356)) && white(pixel(364))
             && !white(pixel(352)) && !white(pixel(368));
     }), { message: 'the map canvas should contain the red route and its white outline' }).toBe(true);
+
+    const help = page.getByRole('region', { name: 'Route summary' }).getByRole('link', { name: 'DIN 33466' });
+    const guide = page.getByRole('dialog', { name: 'Hiking time and difficulty' });
+    await help.focus();
+    await page.keyboard.press('Enter');
+    await expect(guide.getByRole('button', { name: 'Close hiking guide' })).toBeFocused();
+    await expect(guide.getByRole('heading', { name: 'SAC hiking grades' })).toBeVisible();
+    const bounds = await guide.boundingBox();
+    expect(bounds.x + bounds.width / 2).toBeCloseTo(page.viewportSize().width / 2, 0);
+    await page.keyboard.press('Escape');
+    await expect(guide).toBeHidden();
+    await expect(help).toBeFocused();
 });
 
 test.describe('mobile routing', () => {
@@ -80,8 +92,30 @@ test.describe('mobile routing', () => {
         await expect(sheet).toBeVisible();
         await expect(legs.first()).toBeHidden();
 
+        const help = sheet.getByRole('link', { name: 'DIN 33466' });
+        const guide = page.getByRole('dialog', { name: 'Hiking time and difficulty' });
+        const closeGuide = guide.getByRole('button', { name: 'Close hiking guide' });
+        await help.tap();
+        await expect(guide.getByText('300 m/h', { exact: true })).toBeVisible();
+        const guideBounds = await guide.boundingBox();
+        expect(guideBounds.y + guideBounds.height).toBeCloseTo(720, 0);
+        const lastGrade = guide.getByText('T5', { exact: true });
+        await lastGrade.scrollIntoViewIfNeeded();
+        await expect(lastGrade).toBeInViewport();
+        await expect(closeGuide).toBeInViewport();
+        await closeGuide.tap();
+        await expect(guide).toBeHidden();
+        await expect(help).toBeFocused();
+        await expect(legs.first()).toBeHidden();
+
         await sheet.getByRole('button', { name: 'Show route details' }).tap();
         await sheet.getByRole('button', { name: /^Edit route/ }).tap();
+        const editorHelp = editor.getByRole('link', { name: 'DIN 33466' });
+        await editorHelp.tap();
+        await expect(guide.getByText('300 m/h', { exact: true })).toBeInViewport();
+        await expect(guide.getByRole('link', { name: 'Full SAC scale (T1–T6)' })).toBeVisible();
+        await closeGuide.tap();
+        await expect(editorHelp).toBeFocused();
         await editor.getByRole('button', { name: 'Add another stop' }).tap();
         await map.tap({ position: { x: 145, y: 220 } });
         await expect(sheet).toBeVisible();

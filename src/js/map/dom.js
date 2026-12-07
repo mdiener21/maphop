@@ -43,6 +43,7 @@ export function getMapPageDom() {
             roundTrip: document.getElementById("routeRoundTrip"),
             status: document.getElementById("routeStatus")
         },
+        hikingTimeGuide: document.getElementById("hikingTimeGuide"),
         routeSummary: {
             root: document.getElementById("routeSummary"),
             profile: document.getElementById("routeSummaryProfile"),

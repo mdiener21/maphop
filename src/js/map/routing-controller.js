@@ -1,4 +1,5 @@
 import { estimateHikingDuration } from "./hiking-time.js";
+import { renderRouteDuration } from "./hiking-time-guide.js";
 import { estimateRidingDuration } from "./riding-time.js";
 import { createRouteSummarySheet } from "./route-summary-sheet.js";
 import { createTrashIcon } from "./trash-icon.js";
@@ -11,7 +12,7 @@ const fitMarginPx = 40;
 // Slope-aware on-device timings (ORS ignores slope). `estimate` returns seconds, or null
 // when ORS returned no usable elevation, in which case the ORS estimate is shown instead.
 const din33466Timing = {
-    label: "Hiking time (DIN 33466)",
+    label: "Hiking time",
     estimate: ({ distance, ascent, descent }) => (hasElevation({ ascent, descent })
         ? estimateHikingDuration({ distanceMeters: distance, ascentMeters: ascent, descentMeters: descent })
         : null)
@@ -57,7 +58,7 @@ function formatRouteTime(profile, { distance = 0, duration = 0, ascent, descent 
     const { timing } = profileInfo(profile);
     const seconds = timing.estimate({ distance, ascent, descent });
     if (seconds !== null) {
-        return { label: timing.label, value: formatDuration(seconds) };
+        return { label: timing.label, value: formatDuration(seconds), hikingGuide: timing === din33466Timing };
     }
     return { label: null, value: `${formatDuration(duration)} est.` };
 }
@@ -326,14 +327,13 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
     function summaryView(feature) {
         const properties = feature.properties ?? {};
         const profile = profileInfo(panel.profile.value);
-        const { label, value } = formatRouteTime(panel.profile.value, routeTotals(properties));
         const points = markerPoints();
         const legs = routeLegs(panel.profile.value, properties, points.length);
         return {
             profileLabel: profile.label,
             icon: profile.icon,
             distance: formatDistance(properties.summary?.distance ?? 0),
-            duration: label ? `${label}: ${value}` : value,
+            duration: formatRouteTime(panel.profile.value, routeTotals(properties)),
             roundTrip: roundTripDuration(panel.profile.value, properties),
             elevation: hasElevation(properties) ? `↑ ${Math.round(properties.ascent)} m / ↓ ${Math.round(properties.descent)} m` : null,
             points: points.map(({ type, index }) => ({ type, label: pointLabel(index, points.length), leg: legs[index] }))
@@ -395,9 +395,8 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
             if (!feature?.geometry) throw new Error("route unavailable");
             route = { type: "FeatureCollection", features: [feature] };
             syncRoute();
-            const { label, value } = formatRouteTime(profile, routeTotals(feature.properties));
             panel.distance.textContent = `Distance: ${formatDistance(feature.properties.summary.distance)}`;
-            panel.duration.textContent = `${label ?? "Time"}: ${value}`;
+            renderRouteDuration(panel.duration, formatRouteTime(profile, routeTotals(feature.properties)), "Time");
             panel.status.textContent = "";
             syncFields();
             showSummary({ collapsed: true });
