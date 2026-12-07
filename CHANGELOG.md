@@ -5,7 +5,7 @@
 ### Added
 
 - Route legs show distance and estimated travel time. Walking routes also show an out-and-back time adjusted for ascent and descent.
-- The DIN 33466 link explains hiking time estimates and SAC grades T1–T5.
+- The DIN 33466 link explains hiking time estimates and SAC grades T1–T6. It notes the method is the Austrian and German standard, deliberately conservative, and that fit hikers are typically 15–25% faster.
 
 ### Changed
 

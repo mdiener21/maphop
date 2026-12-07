@@ -24,6 +24,18 @@ async function stubRouting(page) {
     });
 }
 
+async function selectDesktopRoute(page) {
+    await stubRouting(page);
+    await page.goto('/');
+    await page.locator('#layerMenuButton').click();
+    await page.locator('#routingSectionToggle').click();
+    await page.locator('#routeStartButton').click();
+    await page.locator('#map').click({ position: { x: 400, y: 360 } });
+    await page.locator('#routeDestinationButton').click();
+    await page.locator('#map').click({ position: { x: 900, y: 360 } });
+    await expect(page.locator('#routeDistance')).toHaveText('Distance: 1.2 km');
+}
+
 test('production build paints the route red with a white outline', async ({ page }) => {
     // Keep the real WebGL renderer and worker, but retain pixels for inspection.
     await page.addInitScript(() => {
@@ -34,16 +46,7 @@ test('production build paints the route red with a white outline', async ({ page
                 : options);
         };
     });
-    await stubRouting(page);
-
-    await page.goto('/');
-    await page.locator('#layerMenuButton').click();
-    await page.locator('#routingSectionToggle').click();
-    await page.locator('#routeStartButton').click();
-    await page.locator('#map').click({ position: { x: 400, y: 360 } });
-    await page.locator('#routeDestinationButton').click();
-    await page.locator('#map').click({ position: { x: 900, y: 360 } });
-    await expect(page.locator('#routeDistance')).toHaveText('Distance: 1.2 km');
+    await selectDesktopRoute(page);
 
     // Sample the canvas between the endpoint markers: red center, white casing,
     // and the dark tile outside the casing. DOM markers cannot satisfy this.
@@ -59,7 +62,10 @@ test('production build paints the route red with a white outline', async ({ page
         return red(pixel(360)) && white(pixel(356)) && white(pixel(364))
             && !white(pixel(352)) && !white(pixel(368));
     }), { message: 'the map canvas should contain the red route and its white outline' }).toBe(true);
+});
 
+test('desktop hiking guide opens with the keyboard and restores focus', async ({ page }) => {
+    await selectDesktopRoute(page);
     const help = page.getByRole('region', { name: 'Route summary' }).getByRole('link', { name: 'DIN 33466' });
     const guide = page.getByRole('dialog', { name: 'Hiking time and difficulty' });
     await help.focus();
@@ -71,12 +77,28 @@ test('production build paints the route red with a white outline', async ({ page
     await page.keyboard.press('Escape');
     await expect(guide).toBeHidden();
     await expect(help).toBeFocused();
+
+    await help.click();
+    await expect(guide).toBeVisible();
+    await page.mouse.move(bounds.x + 30, bounds.y + 105);
+    await page.mouse.down();
+    await page.mouse.move(10, 10);
+    await page.mouse.up();
+    await expect(guide).toBeVisible();
+    await page.mouse.move(10, 10);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + 30, bounds.y + 105);
+    await page.mouse.up();
+    await expect(guide).toBeVisible();
+    await page.mouse.click(10, 10);
+    await expect(guide).toBeHidden();
+    await expect(help).toBeFocused();
 });
 
 test.describe('mobile routing', () => {
     test.use({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
 
-    test('shows leg and round-trip estimates and recalculates after a stop is removed', async ({ page }) => {
+    test('explains the hiking estimate and keeps the route editable on a phone', async ({ page }) => {
         await stubRouting(page);
         await page.goto('/');
         const map = page.locator('#map');
@@ -99,10 +121,20 @@ test.describe('mobile routing', () => {
         await expect(guide.getByText('300 m/h', { exact: true })).toBeVisible();
         const guideBounds = await guide.boundingBox();
         expect(guideBounds.y + guideBounds.height).toBeCloseTo(720, 0);
-        const lastGrade = guide.getByText('T5', { exact: true });
+        const lastGrade = guide.getByText('T6', { exact: true });
         await lastGrade.scrollIntoViewIfNeeded();
         await expect(lastGrade).toBeInViewport();
         await expect(closeGuide).toBeInViewport();
+        const timingSource = guide.getByRole('link', { name: 'German Alpine Club timing guide' });
+        const gradeSource = guide.getByRole('link', { name: /Full SAC scale/ });
+        await closeGuide.focus();
+        await page.keyboard.press('Tab');
+        await expect(timingSource).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(gradeSource).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(timingSource).toBeFocused();
+        await expect(timingSource).toBeInViewport({ ratio: 1 });
         await closeGuide.tap();
         await expect(guide).toBeHidden();
         await expect(help).toBeFocused();
@@ -113,7 +145,7 @@ test.describe('mobile routing', () => {
         const editorHelp = editor.getByRole('link', { name: 'DIN 33466' });
         await editorHelp.tap();
         await expect(guide.getByText('300 m/h', { exact: true })).toBeInViewport();
-        await expect(guide.getByRole('link', { name: 'Full SAC scale (T1–T6)' })).toBeVisible();
+        await expect(guide.getByRole('link', { name: /Full SAC scale/ })).toBeVisible();
         await closeGuide.tap();
         await expect(editorHelp).toBeFocused();
         await editor.getByRole('button', { name: 'Add another stop' }).tap();

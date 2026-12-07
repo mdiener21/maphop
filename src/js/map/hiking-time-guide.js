@@ -15,7 +15,8 @@ export function renderRouteDuration(element, { label, value, hikingGuide }, fall
     element.replaceChildren(`${title} (`, link, `): ${value}`);
 }
 
-export function connectHikingTimeGuide(dialog, durationFields) {
+export function connectHikingTimeGuide({ dialog, content }, durationFields) {
+    let pressedOnBackdrop = false;
     for (const field of durationFields) {
         field.addEventListener("click", (event) => {
             const link = event.target.closest(`a[href="${guideHash}"]`);
@@ -23,12 +24,24 @@ export function connectHikingTimeGuide(dialog, durationFields) {
             event.preventDefault();
             link.focus();
             dialog.showModal();
-            dialog.scrollTop = 0;
+            content.scrollTop = 0;
         });
     }
 
+    dialog.addEventListener("pointerdown", (event) => {
+        pressedOnBackdrop = event.target === dialog;
+    });
+
+    dialog.addEventListener("pointerup", (event) => {
+        if (!pressedOnBackdrop) return;
+        const { left, right, top, bottom } = dialog.getBoundingClientRect();
+        pressedOnBackdrop = event.clientX < left || event.clientX > right
+            || event.clientY < top || event.clientY > bottom;
+    });
+
     dialog.addEventListener("click", (event) => {
         event.stopPropagation();
-        if (event.target === dialog) dialog.close();
+        if (pressedOnBackdrop && event.target === dialog) dialog.close();
+        pressedOnBackdrop = false;
     });
 }

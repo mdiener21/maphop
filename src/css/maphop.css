@@ -1572,8 +1572,7 @@ body::before {
     max-height: 90dvh;
     margin: 0;
     padding: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
+    overflow: hidden;
     border: 1px solid var(--panel-border);
     border-radius: 18px 18px 0 0;
     background: var(--sidebar-bg);
@@ -1581,12 +1580,12 @@ body::before {
     box-shadow: var(--shadow);
 }
 
+.hiking-time-guide[open] { display: flex; flex-direction: column; }
 .hiking-time-guide::backdrop { background: rgba(3, 10, 13, 0.72); }
 
 .hiking-guide-header {
-    position: sticky;
-    top: 0;
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
@@ -1615,6 +1614,9 @@ body::before {
 }
 
 .hiking-guide-content {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
     padding: 16px 16px calc(16px + var(--safe-bottom));
     font-size: 0.9rem;
     line-height: 1.5;

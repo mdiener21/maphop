@@ -389,7 +389,7 @@
                     <button class="hiking-guide-close" type="submit" aria-label="Close hiking guide" autofocus>×</button>
                 </form>
             </header>
-            <div class="hiking-guide-content">
+            <div class="hiking-guide-content" id="hikingTimeGuideContent">
                 <section aria-labelledby="hikingTimeMethodTitle">
                     <h3 id="hikingTimeMethodTitle">DIN 33466 timing method</h3>
                     <dl class="hiking-guide-paces">
@@ -400,19 +400,21 @@
                     <p>Add ascent and descent times to get the elevation time. Compare it with the distance time, then add half the shorter time to the longer one.</p>
                     <p class="hiking-guide-example">An 8 km hike with 900 m of ascent and no descent takes about <strong>4 hours</strong> (3 h climbing + half of 2 h for distance).</p>
                     <p>Times exclude breaks. For the return leg, Maphop swaps ascent and descent.</p>
+                    <p>DIN 33466 is the standard used on trail signs in Austria and Germany. It is deliberately conservative, because groups and less experienced hikers usually move more slowly. Fit hikers typically beat these times by about 15–25%, depending on fitness.</p>
                     <a href="https://www.alpenverein.de/artikel/tourenplanung-so-planst-du-deine-bergwanderung_33b4c02b-bb81-492e-be09-8213b2d00649" target="_blank" rel="noopener">German Alpine Club timing guide</a>
                 </section>
                 <section aria-labelledby="hikingGradeTitle">
                     <h3 id="hikingGradeTitle">SAC hiking grades</h3>
                     <p>Swiss Alpine Club grades describe terrain and the skills it requires. Maphop estimates time from distance and elevation.</p>
                     <dl class="hiking-guide-grades">
-                        <div><dt>T1</dt><dd>Clear paths with straightforward navigation.</dd></div>
+                        <div><dt>T1</dt><dd>Clear paths on flat or gently sloping ground, with no fall risk. Easy navigation.</dd></div>
                         <div><dt>T2</dt><dd>A continuous path with some steep sections. Basic sure-footedness needed.</dd></div>
                         <div><dt>T3</dt><dd>Steep or exposed terrain. The path can fade, and you may need your hands for balance.</dd></div>
-                        <div><dt>T4</dt><dd>Rough alpine terrain, often off-trail, with occasional easy scrambling. Requires alpine experience.</dd></div>
-                        <div><dt>T5</dt><dd>Sustained exposure, scrambling and demanding route-finding. Requires strong alpine skills.</dd></div>
+                        <div><dt>T4</dt><dd>Rough alpine terrain, often off-trail. Hands are sometimes needed to move forward. Requires alpine experience.</dd></div>
+                        <div><dt>T5</dt><dd>Often off-trail, exposed and demanding, with easy climbing passages, snowfields or glaciers. Requires strong alpine skills.</dd></div>
+                        <div><dt>T6</dt><dd>Difficult alpine hiking: often trackless, very exposed, climbing passages up to grade II and glaciers with a high slip risk. Requires excellent route-finding and alpine experience.</dd></div>
                     </dl>
-                    <a href="https://www.sac-cas.ch/en/ausbildung-und-sicherheit/tourenplanung/grading-systems" target="_blank" rel="noopener">Full SAC scale (T1–T6)</a>
+                    <a href="https://www.sac-cas.ch/fileadmin/Ausbildung_und_Sicherheit/Tourenplanung/Alpinmerkbl%C3%A4tter/20230601_SAC-Wanderskala_D.pdf" target="_blank" rel="noopener" hreflang="de">Full SAC scale · German PDF</a>
                 </section>
             </div>
         </dialog>
