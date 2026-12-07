@@ -1,4 +1,28 @@
 import { test, expect } from '@playwright/test';
+import { stubThirdPartyNetwork } from '../e2e/support/network.js';
+
+async function stubRouting(page) {
+    await stubThirdPartyNetwork(page);
+    await page.route('https://api.heigit.org/openrouteservice/v2/directions/**', async route => {
+        const { coordinates } = route.request().postDataJSON();
+        const ascent = 150;
+        const descent = 0;
+        const segments = coordinates.length === 3
+            ? [
+                { distance: 800, duration: 400, ascent: 100, descent },
+                { distance: 400, duration: 200, ascent: 50, descent }
+            ]
+            : [{ distance: 1200, duration: 600, ascent, descent }];
+        await route.fulfill({ json: {
+            type: 'FeatureCollection',
+            features: [{
+                type: 'Feature',
+                geometry: { type: 'LineString', coordinates },
+                properties: { summary: { distance: 1200, duration: 600 }, ascent, descent, segments },
+            }],
+        } });
+    });
+}
 
 test('production build paints the route red with a white outline', async ({ page }) => {
     // Keep the real WebGL renderer and worker, but retain pixels for inspection.
@@ -10,28 +34,7 @@ test('production build paints the route red with a white outline', async ({ page
                 : options);
         };
     });
-    // Isolate rendering from tile providers, analytics, and the routing service.
-    await page.route(url => url.protocol === 'https:', async route => {
-        const url = new URL(route.request().url());
-        if (url.hostname === 'api.heigit.org') {
-            const { coordinates } = route.request().postDataJSON();
-            await route.fulfill({ json: {
-                type: 'FeatureCollection',
-                features: [{
-                    type: 'Feature',
-                    geometry: { type: 'LineString', coordinates },
-                    properties: { summary: { distance: 1200, duration: 600 } },
-                }],
-            } });
-        } else if (url.hostname === 'tile.openstreetmap.org') {
-            await route.fulfill({
-                contentType: 'image/png',
-                body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'),
-            });
-        } else {
-            await route.abort();
-        }
-    });
+    await stubRouting(page);
 
     await page.goto('/');
     await page.locator('#layerMenuButton').click();
@@ -56,4 +59,47 @@ test('production build paints the route red with a white outline', async ({ page
         return red(pixel(360)) && white(pixel(356)) && white(pixel(364))
             && !white(pixel(352)) && !white(pixel(368));
     }), { message: 'the map canvas should contain the red route and its white outline' }).toBe(true);
+});
+
+test.describe('mobile routing', () => {
+    test.use({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
+
+    test('shows leg and round-trip estimates and recalculates after a stop is removed', async ({ page }) => {
+        await stubRouting(page);
+        await page.goto('/');
+        const map = page.locator('#map');
+        const sheet = page.getByRole('region', { name: 'Route summary' });
+        const legs = sheet.locator('.route-leg');
+        const editor = page.locator('#routingPanel');
+        await page.locator('#layerMenuButton').tap();
+        await page.locator('#routingSectionToggle').tap();
+        await editor.getByRole('button', { name: 'Select start on map' }).tap();
+        await map.tap({ position: { x: 65, y: 310 } });
+        await editor.getByRole('button', { name: 'Select destination on map' }).tap();
+        await map.tap({ position: { x: 240, y: 330 } });
+        await expect(sheet).toBeVisible();
+        await expect(legs.first()).toBeHidden();
+
+        await sheet.getByRole('button', { name: 'Show route details' }).tap();
+        await sheet.getByRole('button', { name: /^Edit route/ }).tap();
+        await editor.getByRole('button', { name: 'Add another stop' }).tap();
+        await map.tap({ position: { x: 145, y: 220 } });
+        await expect(sheet).toBeVisible();
+        await sheet.getByRole('button', { name: 'Show route details' }).tap();
+        await expect(legs).toHaveText(['800 m · 26 min', '400 m · 13 min']);
+        await expect(sheet.getByText('Round trip: 1 h 6 min')).toBeVisible();
+
+        await sheet.getByRole('button', { name: /^Edit route/ }).tap();
+        await expect(editor.locator('.route-leg')).toHaveText(['800 m · 26 min', '400 m · 13 min']);
+        const remove = editor.getByRole('button', { name: 'Remove stop 1' });
+        const bounds = await remove.boundingBox();
+        expect(bounds.width).toBeGreaterThanOrEqual(44);
+        expect(bounds.height).toBeGreaterThanOrEqual(44);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+        await remove.tap();
+        await expect(editor.locator('.route-leg')).toHaveText(['1.2 km · 39 min']);
+        await expect(remove).toHaveCount(0);
+        await expect(editor.getByRole('button', { name: 'Remove start' })).toBeVisible();
+        await expect(editor.getByRole('button', { name: 'Remove destination' })).toBeVisible();
+    });
 });

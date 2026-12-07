@@ -14,24 +14,27 @@ function createDesktopCheck() {
     return () => query.matches;
 }
 
-function createPointItem({ type, label, location }) {
+function createPointItem({ type, label, leg }) {
     const item = document.createElement("li");
     item.className = `route-summary-point route-summary-point-${type}`;
     item.dataset.pointType = type;
     const labelElement = document.createElement("span");
     labelElement.className = "route-summary-point-label";
     labelElement.textContent = label;
-    const locationElement = document.createElement("span");
-    locationElement.className = "route-summary-point-location";
-    locationElement.textContent = location;
-    item.append(labelElement, locationElement);
+    item.append(labelElement);
+    if (leg) {
+        const legElement = document.createElement("span");
+        legElement.className = "route-leg";
+        legElement.textContent = leg;
+        item.append(legElement);
+    }
     return item;
 }
 
 /**
  * @param {object} options
  * @param {object} options.summary  Required sheet elements: root, profile, distance, duration,
- *   elevation, closeButton, toggle, header, points, fitButton, editButton, clearButton.
+ *   elevation, roundTrip, closeButton, toggle, header, points, fitButton, editButton, clearButton.
  * @param {() => void} [options.onFit]
  * @param {() => void} [options.onEdit]
  * @param {() => void} [options.onClear]
@@ -48,13 +51,15 @@ export function createRouteSummarySheet({ summary, onFit = () => {}, onEdit = ()
         summary.toggle.setAttribute("aria-label", expanded ? "Hide route details" : "Show route details");
     }
 
-    function render({ profileLabel, icon, distance, duration, elevation, points }) {
+    function render({ profileLabel, icon, distance, duration, elevation, roundTrip, points }) {
         summary.root.dataset.profileIcon = icon;
         summary.profile.textContent = profileLabel;
         summary.distance.textContent = distance;
         summary.duration.textContent = duration;
         summary.elevation.textContent = elevation ?? "";
         summary.elevation.hidden = !elevation;
+        summary.roundTrip.textContent = roundTrip;
+        summary.roundTrip.hidden = !roundTrip;
         summary.points.replaceChildren(...points.map(createPointItem));
     }
 

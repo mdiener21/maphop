@@ -70,28 +70,59 @@ body::before {
     color: var(--text);
 }
 
-.routing-panel-header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
-.routing-panel h2 { margin: 3px 0 14px; font-size: 1.25rem; }
+.routing-panel-header { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 .routing-eyebrow { margin: 0; color: var(--accent); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase; }
 .routing-close, .routing-location-button, .routing-clear-button, .routing-select { font: inherit; }
-.routing-close { border: 0; background: transparent; color: var(--text); font-size: 1.8rem; line-height: 1; }
+.routing-close { width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 1.5rem; line-height: 1; cursor: pointer; }
 .routing-label { display: block; margin-bottom: 5px; color: var(--text-muted); font-size: 0.78rem; }
 .routing-select { width: 100%; box-sizing: border-box; border: 1px solid rgba(237, 244, 239, 0.18); border-radius: 8px; padding: 9px; background: rgba(237, 244, 239, 0.08); color: var(--text); }
-.routing-point { display: flex; justify-content: space-between; width: 100%; border: 0; gap: 12px; margin-top: 10px; padding: 10px; border-radius: 8px; background: rgba(237, 244, 239, 0.06); color: var(--text); font: inherit; font-size: 0.84rem; text-align: left; }
-.routing-point span { color: var(--text-muted); text-align: right; }
-.routing-points { display: grid; gap: 4px; margin-top: 8px; }
-.routing-point-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px; border-left: 2px solid #2888e8; background: rgba(40, 136, 232, 0.11); color: var(--text-muted); transition: transform 140ms ease, opacity 140ms ease, box-shadow 140ms ease; }
+.routing-point { width: 100%; min-height: 44px; border: 1px solid var(--panel-border); margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: rgba(237, 244, 239, 0.06); color: var(--text); font: inherit; font-size: 0.85rem; text-align: left; cursor: pointer; }
+.routing-points { display: grid; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+.routing-point-row {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    column-gap: 6px;
+    padding: 2px 4px 2px 0;
+    border-inline-start: 2px solid var(--route-pin-stop);
+    border-radius: 0 8px 8px 0;
+    background: rgba(237, 244, 239, 0.06);
+    transition: transform 140ms ease, opacity 140ms ease, box-shadow 140ms ease;
+}
 .routing-point-row.is-dragging { opacity: 0.72; transform: scale(0.985); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); }
 .routing-point-row.is-drop-target { box-shadow: inset 0 2px 0 var(--accent); }
-.routing-point-row:first-child { border-left-color: #159b55; }
-.routing-point-row:last-child { border-left-color: #dc3030; }
-.routing-point-copy { min-width: 0; }
-.routing-point-copy strong, .routing-point-copy span { display: block; }
-.routing-point-copy strong { color: var(--text); font-size: 0.8rem; }
-.routing-point-copy span { overflow: hidden; font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
-.routing-drag-handle, .routing-delete-point { appearance: none; border: 0; background: transparent; color: var(--text-muted); font: inherit; touch-action: none; }
-.routing-drag-handle { padding: 6px; font-size: 1rem; letter-spacing: -0.12em; cursor: grab; }
-.routing-delete-point { width: 28px; height: 28px; border-radius: 50%; background: rgba(237, 244, 239, 0.1); color: var(--text); font-size: 1.1rem; line-height: 1; }
+.routing-point-row:first-child { border-inline-start-color: var(--route-pin-start); }
+.routing-point-row:last-child:not(:only-child) { border-inline-start-color: var(--route-pin-destination); }
+.routing-point-label { grid-column: 2; font-size: 0.9rem; }
+.routing-drag-handle, .routing-delete-point {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+}
+.routing-drag-handle { grid-column: 1; cursor: grab; touch-action: none; }
+.routing-delete-point { grid-column: 3; color: #ffb1ad; cursor: pointer; }
+.routing-delete-point svg { width: 18px; height: 18px; stroke: currentColor; }
+.routing-delete-point:is(:hover, :active) { background: rgba(255, 177, 173, 0.12); }
+.routing-panel :is(.routing-close, .routing-point, .routing-drag-handle, .routing-delete-point):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.route-leg {
+    grid-column: 2 / -1;
+    margin-bottom: 8px;
+    padding-inline-start: 8px;
+    border-inline-start: 2px solid var(--panel-border);
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+}
 
 @media (prefers-reduced-motion: reduce) {
     .routing-point-row { transition: none; }
@@ -1314,11 +1345,16 @@ body::before {
     display: block;
 }
 
-.route-summary-elevation {
+.route-summary-elevation, .route-summary-round-trip {
     margin: 0 0 10px;
     color: var(--text-muted);
     font-size: 0.85rem;
     font-variant-numeric: tabular-nums;
+}
+
+.route-summary-round-trip {
+    color: var(--accent);
+    font-weight: 700;
 }
 
 .route-summary-close {
@@ -1406,33 +1442,26 @@ body::before {
 }
 
 .route-summary-point {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 8px;
     font-size: 0.85rem;
 }
 
 .route-summary-point::before {
     content: "";
-    flex-shrink: 0;
     width: 10px;
     height: 10px;
     border-radius: 50%;
     background: var(--route-pin-stop);
-    transform: translateY(1px);
 }
 
 .route-summary-point-start::before { background: var(--route-pin-start); }
 .route-summary-point-destination::before { background: var(--route-pin-destination); }
 
 .route-summary-point-label {
-    min-width: 5.5em;
     font-weight: 700;
-}
-
-.route-summary-point-location {
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
 }
 
 .route-summary-actions {

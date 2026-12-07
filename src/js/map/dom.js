@@ -40,6 +40,7 @@ export function getMapPageDom() {
             pointsList: document.getElementById("routePointsList"),
             distance: document.getElementById("routeDistance"),
             duration: document.getElementById("routeDuration"),
+            roundTrip: document.getElementById("routeRoundTrip"),
             status: document.getElementById("routeStatus")
         },
         routeSummary: {
@@ -47,6 +48,7 @@ export function getMapPageDom() {
             profile: document.getElementById("routeSummaryProfile"),
             distance: document.getElementById("routeSummaryDistance"),
             duration: document.getElementById("routeSummaryDuration"),
+            roundTrip: document.getElementById("routeSummaryRoundTrip"),
             elevation: document.getElementById("routeSummaryElevation"),
             closeButton: document.getElementById("routeSummaryCloseButton"),
             toggle: document.getElementById("routeSummaryToggle"),

@@ -217,7 +217,7 @@
                         <div class="menu-section-panel" id="routingSectionPanel">
                             <section class="routing-panel" id="routingPanel" hidden aria-label="Create a walking route">
                                 <div class="routing-panel-header">
-                                    <div><p class="routing-eyebrow">OpenRouteService</p><h2>Plan a route</h2></div>
+                                    <p class="routing-eyebrow">OpenRouteService</p>
                                     <button class="routing-close" id="closeRoutingButton" type="button" aria-label="Close routing panel">×</button>
                                 </div>
                                 <label class="routing-label" for="routeProfile">Route type</label>
@@ -226,11 +226,12 @@
                                     <option value="cycling-mountain">Mountain bike</option>
                                     <option value="foot-walking">Walking</option>
                                 </select>
-                                <button class="routing-point" id="routeStartButton" type="button"><strong>Start</strong><span>Tap to select location on map</span></button>
-                                <div class="routing-points" id="routePointsList" hidden aria-label="Route point order"></div>
-                                <button class="routing-point" id="routeDestinationButton" type="button"><strong>Destination</strong><span>Tap to select location on map</span></button>
+                                <button class="routing-point" id="routeStartButton" type="button">Select start on map</button>
+                                <button class="routing-point" id="routeDestinationButton" type="button">Select destination on map</button>
+                                <ol class="routing-points" id="routePointsList" hidden role="list" aria-label="Route point order"></ol>
                                 <p class="routing-result" id="routeDistance" hidden></p>
                                 <p class="routing-result" id="routeDuration" hidden></p>
+                                <p class="routing-result" id="routeRoundTrip" hidden></p>
                                 <button class="routing-location-button" id="routeCurrentLocationButton" type="button">Use current location as start</button>
                                 <button class="routing-location-button" id="addRouteStopButton" type="button" hidden>Add another stop</button>
                                 <p class="routing-status" id="routeStatus" aria-live="polite"></p>
@@ -371,8 +372,9 @@
             </div>
             <div class="route-summary-details" id="routeSummaryDetails">
                 <p class="route-summary-elevation" id="routeSummaryElevation" hidden></p>
+                <p class="route-summary-round-trip" id="routeSummaryRoundTrip" hidden></p>
             </div>
-            <ol class="route-summary-points" id="routeSummaryPoints" aria-label="Route points"></ol>
+            <ol class="route-summary-points" id="routeSummaryPoints" role="list" aria-label="Route points"></ol>
             <div class="route-summary-actions" id="routeSummaryActions" role="group" aria-label="Route actions">
                 <button class="route-summary-action" id="routeSummaryFitButton" type="button" aria-label="Fit route to screen">Fit route</button>
                 <button class="route-summary-action" id="routeSummaryEditButton" type="button" aria-label="Edit route in the Routing menu">Edit</button>

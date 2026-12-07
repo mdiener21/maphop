@@ -4,7 +4,11 @@
 
 ### Added
 
+- Route legs show distance and estimated travel time. Walking routes also show an out-and-back time adjusted for ascent and descent.
+
 ### Changed
+
+- Route point lists use labels in place of coordinates. Every selected point can be removed with a touch-friendly trash button.
 
 ### Fixed
 

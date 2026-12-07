@@ -1,6 +1,7 @@
 import { estimateHikingDuration } from "./hiking-time.js";
 import { estimateRidingDuration } from "./riding-time.js";
 import { createRouteSummarySheet } from "./route-summary-sheet.js";
+import { createTrashIcon } from "./trash-icon.js";
 
 const routeSourceId = "walking-route";
 const routeOutlineLayerId = "walking-route-outline";
@@ -51,16 +52,43 @@ function profileInfo(profile) {
     return routeProfiles[profile] ?? { label: profile, icon: "foot", timing: orsTiming };
 }
 
-// The one duration shown for a route, in both the sheet and the Routing panel.
 // `label` is null for the ORS estimate, which reads as "… est." on its own.
-function routeDuration(profile, properties) {
-    const { distance = 0, duration = 0 } = properties.summary ?? {};
+function formatRouteTime(profile, { distance = 0, duration = 0, ascent, descent }) {
     const { timing } = profileInfo(profile);
-    const seconds = timing.estimate({ distance, ascent: properties.ascent, descent: properties.descent });
+    const seconds = timing.estimate({ distance, ascent, descent });
     if (seconds !== null) {
         return { label: timing.label, value: formatDuration(seconds) };
     }
     return { label: null, value: `${formatDuration(duration)} est.` };
+}
+
+function routeTotals({ summary, ascent, descent }) {
+    return { ...summary, ascent, descent };
+}
+
+function routeLegs(profile, properties, pointCount) {
+    if (!properties || pointCount < 2) return [];
+    const segments = properties.segments?.length
+        ? properties.segments
+        : (pointCount === 2 ? [routeTotals(properties)] : []);
+    if (!Array.isArray(segments) || segments.length !== pointCount - 1) return [];
+    return segments.map((segment) => {
+        if (!Number.isFinite(segment?.distance) || !Number.isFinite(segment.duration)) return "";
+        return `${formatDistance(segment.distance)} · ${formatRouteTime(profile, segment).value}`;
+    });
+}
+
+function roundTripDuration(profile, { summary, ascent, descent } = {}) {
+    const { timing } = profileInfo(profile);
+    if (timing !== din33466Timing || !summary) return "";
+    const { distance, duration } = summary;
+    const outbound = timing.estimate({ distance, ascent, descent });
+    if (outbound === null) {
+        return Number.isFinite(duration) ? `Round trip: ${formatDuration(duration * 2)} est.` : "";
+    }
+
+    const inbound = timing.estimate({ distance, ascent: descent, descent: ascent });
+    return `Round trip: ${formatDuration(outbound + inbound)}`;
 }
 
 function lineCoordinates(geometry) {
@@ -82,10 +110,6 @@ function routeBounds(feature) {
         if (latitude > north) north = latitude;
     }
     return [[west, south], [east, north]];
-}
-
-function formatLocation([longitude, latitude]) {
-    return `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
 }
 
 function createPin(number, type) {
@@ -138,14 +162,15 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
     }
 
     function syncFields() {
-        panel.startField.textContent = start ? `1 · ${formatLocation(start)}` : "Tap to select location on map";
-        panel.destinationField.textContent = destination
-            ? `${stops.length + 2} · ${formatLocation(destination)}`
-            : "Tap to select location on map";
+        panel.startField.textContent = start ? "Change start on map" : "Select start on map";
+        panel.destinationField.textContent = destination ? "Change destination on map" : "Select destination on map";
         renderPointsList();
         panel.addStopButton.hidden = !start || !destination;
         panel.distance.hidden = !route.features.length;
         panel.duration.hidden = !route.features.length;
+        const roundTrip = roundTripDuration(panel.profile.value, route.features[0]?.properties);
+        panel.roundTrip.textContent = roundTrip;
+        panel.roundTrip.hidden = !roundTrip;
     }
 
     function pointLabel(index, total) {
@@ -165,49 +190,52 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
 
     function renderPointsList() {
         const points = routePoints();
+        const legs = routeLegs(panel.profile.value, route.features[0]?.properties, points.length);
+        const focusedButton = document.activeElement?.closest(".routing-delete-point");
+        const focusedIndex = panel.pointsList.contains(focusedButton)
+            ? Number(focusedButton.parentElement.dataset.pointIndex)
+            : null;
         const clearDragState = () => {
             panel.pointsList.querySelectorAll(".is-dragging, .is-drop-target").forEach((element) => {
                 element.classList.remove("is-dragging", "is-drop-target");
             });
         };
-        panel.pointsList.replaceChildren(...points.map((point, index) => {
-            const row = document.createElement("div");
+        panel.pointsList.replaceChildren(...points.map((_, index) => {
+            const row = document.createElement("li");
             row.className = "routing-point-row";
-            row.draggable = true;
+            row.draggable = points.length > 1;
+            const label = pointLabel(index, points.length);
 
             const handle = document.createElement("button");
             handle.className = "routing-drag-handle";
             handle.type = "button";
             handle.textContent = "☰";
-            handle.setAttribute("aria-label", `Drag ${pointLabel(index, points.length)} to reorder`);
+            handle.setAttribute("aria-label", `Drag ${label} to reorder`);
+            handle.hidden = !row.draggable;
             handle.draggable = true;
 
-            const copy = document.createElement("span");
-            copy.className = "routing-point-copy";
             const title = document.createElement("strong");
-            title.textContent = `${index + 1} · ${pointLabel(index, points.length)}`;
-            const location = document.createElement("span");
-            location.textContent = formatLocation(point);
-            copy.append(title, location);
-            row.append(handle, copy);
+            title.className = "routing-point-label";
+            title.textContent = `${index + 1} · ${label}`;
 
-            if (index > 0 && index < points.length - 1) {
-                const remove = document.createElement("button");
-                remove.className = "routing-delete-point";
-                remove.type = "button";
-                remove.textContent = "×";
-                remove.setAttribute("aria-label", `Remove stop ${index}`);
-                remove.addEventListener("click", () => {
-                    const updatedPoints = routePoints();
-                    updatedPoints.splice(index, 1);
-                    setRoutePoints(updatedPoints);
-                    refreshRoute();
-                });
-                row.append(remove);
-            } else {
-                const spacer = document.createElement("span");
-                spacer.setAttribute("aria-hidden", "true");
-                row.append(spacer);
+            const remove = document.createElement("button");
+            remove.className = "routing-delete-point";
+            remove.type = "button";
+            remove.setAttribute("aria-label", `Remove ${label.toLowerCase()}`);
+            remove.append(createTrashIcon());
+            remove.addEventListener("click", () => {
+                const updatedPoints = routePoints();
+                updatedPoints.splice(index, 1);
+                setRoutePoints(updatedPoints);
+                selection = null;
+                refreshRoute();
+            });
+            row.append(handle, title, remove);
+            if (legs[index]) {
+                const leg = document.createElement("span");
+                leg.className = "route-leg";
+                leg.textContent = legs[index];
+                row.append(leg);
             }
 
             const startDrag = (event) => {
@@ -251,7 +279,12 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
             row.dataset.pointIndex = String(index);
             return row;
         }));
-        panel.pointsList.hidden = points.length < 2;
+        panel.pointsList.hidden = points.length === 0;
+        if (focusedIndex !== null) {
+            const row = panel.pointsList.children[Math.min(focusedIndex, points.length - 1)];
+            const nextButton = row?.querySelector(".routing-delete-point") ?? panel.startField;
+            nextButton.focus({ preventScroll: true });
+        }
     }
 
     function ensureOverlay() {
@@ -293,15 +326,17 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
     function summaryView(feature) {
         const properties = feature.properties ?? {};
         const profile = profileInfo(panel.profile.value);
-        const { label, value } = routeDuration(panel.profile.value, properties);
+        const { label, value } = formatRouteTime(panel.profile.value, routeTotals(properties));
         const points = markerPoints();
+        const legs = routeLegs(panel.profile.value, properties, points.length);
         return {
             profileLabel: profile.label,
             icon: profile.icon,
             distance: formatDistance(properties.summary?.distance ?? 0),
             duration: label ? `${label}: ${value}` : value,
+            roundTrip: roundTripDuration(panel.profile.value, properties),
             elevation: hasElevation(properties) ? `↑ ${Math.round(properties.ascent)} m / ↓ ${Math.round(properties.descent)} m` : null,
-            points: points.map(({ coordinate, type, index }) => ({ type, label: pointLabel(index, points.length), location: formatLocation(coordinate) }))
+            points: points.map(({ type, index }) => ({ type, label: pointLabel(index, points.length), leg: legs[index] }))
         };
     }
 
@@ -360,7 +395,7 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
             if (!feature?.geometry) throw new Error("route unavailable");
             route = { type: "FeatureCollection", features: [feature] };
             syncRoute();
-            const { label, value } = routeDuration(profile, feature.properties);
+            const { label, value } = formatRouteTime(profile, routeTotals(feature.properties));
             panel.distance.textContent = `Distance: ${formatDistance(feature.properties.summary.distance)}`;
             panel.duration.textContent = `${label ?? "Time"}: ${value}`;
             panel.status.textContent = "";

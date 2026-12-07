@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoutingController } from "../../src/js/map/routing-controller.js";
 
 function makePanel() {
-    document.body.innerHTML = `<section hidden><button></button><button></button><button></button><button></button><select><option value="foot-hiking">Hiking</option><option value="cycling-mountain">Mountain bike</option><option value="foot-walking">Walking</option></select><button></button><button></button><div></div><p hidden></p><p hidden></p><p></p></section>`;
+    document.body.innerHTML = `<section hidden><button></button><button></button><button></button><button></button><select><option value="foot-hiking">Hiking</option><option value="cycling-mountain">Mountain bike</option><option value="foot-walking">Walking</option></select><button></button><button></button><div></div><p hidden></p><p hidden></p><p hidden></p><p></p></section>`;
     const [closeButton, currentLocationButton, clearButton, addStopButton, startField, destinationField] = document.querySelectorAll("button");
-    const [distance, duration, status] = document.querySelectorAll("p");
-    return { root: document.querySelector("section"), closeButton, currentLocationButton, clearButton, addStopButton, profile: document.querySelector("select"), startField, destinationField, pointsList: document.querySelector("div"), distance, duration, status };
+    const [distance, duration, roundTrip, status] = document.querySelectorAll("p");
+    return { root: document.querySelector("section"), closeButton, currentLocationButton, clearButton, addStopButton, profile: document.querySelector("select"), startField, destinationField, pointsList: document.querySelector("div"), distance, duration, roundTrip, status };
 }
 
 function makeSummary() {
@@ -15,7 +15,7 @@ function makeSummary() {
     app.innerHTML = `<section hidden>
         <button type="button" class="toggle" aria-expanded="false"></button>
         <div class="header"><span class="profile"></span><strong></strong><span class="duration"></span><button type="button" class="close">×</button></div>
-        <p hidden></p>
+        <p hidden></p><p class="round-trip" hidden></p>
         <ol></ol>
         <div><button type="button" class="fit">Fit route</button><button type="button" class="edit">Edit</button><button type="button" class="clear">Clear</button></div>
     </section>`;
@@ -24,7 +24,7 @@ function makeSummary() {
     Object.defineProperty(root, "offsetHeight", { configurable: true, get: () => 120 });
     const find = (selector) => root.querySelector(selector);
     return {
-        root, profile: find(".profile"), distance: find("strong"), duration: find(".duration"), elevation: find("p"),
+        root, profile: find(".profile"), distance: find("strong"), duration: find(".duration"), elevation: find("p"), roundTrip: find(".round-trip"),
         closeButton: find(".close"), toggle: find(".toggle"), header: find(".header"), points: find("ol"),
         fitButton: find(".fit"), editButton: find(".edit"), clearButton: find(".clear")
     };
@@ -128,6 +128,85 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe("routing controller", () => {
     beforeEach(() => { document.body.replaceChildren(); vi.restoreAllMocks(); vi.unstubAllGlobals(); delete window.matchMedia; });
 
+    it("adds a faster downhill return to the outbound hiking time", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(routeResponse(8000, 3600, { ascent: 900, descent: 0 })));
+        const { panel, summary } = startRouting();
+
+        await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
+        expect(panel.duration.textContent).toBe("Hiking time (DIN 33466): 4 h 0 min");
+        expect(panel.roundTrip.textContent).toBe("Round trip: 6 h 54 min");
+        expect(summary.roundTrip.textContent).toBe(panel.roundTrip.textContent);
+        expect(panel.roundTrip.hidden).toBe(false);
+        expect(summary.roundTrip.hidden).toBe(false);
+
+        panel.profile.value = "cycling-mountain";
+        panel.profile.dispatchEvent(new Event("change"));
+        expect(panel.roundTrip.hidden).toBe(true);
+        await vi.waitFor(() => expect(summary.profile.textContent).toBe("Mountain bike"));
+        expect(panel.roundTrip.hidden).toBe(true);
+        expect(summary.roundTrip.hidden).toBe(true);
+    });
+
+    it("shows each routed leg in order in the editor and summary", async () => {
+        const threePoints = deferred();
+        vi.stubGlobal("fetch", vi.fn()
+            .mockResolvedValueOnce(routeResponse(1200, 540, { segments: [] }))
+            .mockImplementationOnce(() => threePoints.promise));
+        const { map, panel, summary } = startRouting();
+        const legDetails = (list) => [...list.querySelectorAll(".route-leg")].map((leg) => leg.textContent);
+
+        await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
+        expect(legDetails(panel.pointsList)).toEqual(["1.2 km · 9 min est."]);
+        expect(panel.roundTrip.textContent).toBe("Round trip: 18 min est.");
+
+        panel.addStopButton.click();
+        map.handlers.click({ lngLat: { lng: 5, lat: 6 } });
+        expect(legDetails(panel.pointsList)).toEqual([]);
+        expect(panel.roundTrip.hidden).toBe(true);
+        threePoints.resolve(routeResponse(4500, 3000, {
+            ascent: 300, descent: 0,
+            segments: [
+                { distance: 4000, duration: 2760, ascent: 300, descent: 0 },
+                { distance: 500, duration: 240 }
+            ]
+        }));
+
+        await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
+        expect(legDetails(panel.pointsList)).toEqual(["4.0 km · 1 h 30 min", "500 m · 4 min est."]);
+        expect(legDetails(summary.points)).toEqual(legDetails(panel.pointsList));
+        expect(panel.pointsList.textContent).toMatch(/Start.*1 h 30 min.*Stop 1.*4 min est\..*Destination/);
+        expect(summary.points.textContent).toMatch(/Start.*1 h 30 min.*Stop 1.*4 min est\..*Destination/);
+    });
+
+    it("removes endpoints and keeps the remaining points in route order", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(routeResponse(1200, 540)));
+        const { map, panel, summary } = startRouting();
+        const button = (point) => panel.pointsList.querySelector(`button[aria-label="Remove ${point}"]`);
+        await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
+        panel.addStopButton.click();
+        map.handlers.click({ lngLat: { lng: 5, lat: 6 } });
+        await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
+
+        expect(button("start")).toBeTruthy();
+        button("start").focus();
+        button("start").click();
+        await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
+        expect(JSON.parse(fetch.mock.calls.at(-1)[1].body).coordinates).toEqual([[5, 6], [3, 4]]);
+        expect(document.activeElement).toBe(button("start"));
+
+        button("destination").focus();
+        button("destination").click();
+        expect(summary.root.hidden).toBe(true);
+        expect(panel.pointsList.hidden).toBe(false);
+        expect(panel.duration.hidden).toBe(true);
+        expect(document.activeElement).toBe(button("start"));
+
+        button("start").click();
+        expect(panel.pointsList.hidden).toBe(true);
+        expect(document.activeElement).toBe(panel.startField);
+        expect(fetch).toHaveBeenCalledTimes(3);
+    });
+
     it("opens for endpoint selection without a configured key", () => {
         const onStatus = vi.fn();
         const panel = makePanel();
@@ -211,7 +290,8 @@ describe("routing controller", () => {
         expect(onMenuOpen).toHaveBeenCalledOnce();
 
         expect(JSON.parse(fetch.mock.calls[1][1].body).coordinates).toEqual([[1, 2], [5, 6], [3, 4]]);
-        expect(panel.pointsList.textContent).toContain("6.00000, 5.00000");
+        expect(panel.pointsList.textContent).toContain("2 · Stop 1");
+        expect(panel.pointsList.textContent).not.toContain("6.00000");
 
         const transfer = {
             value: "",
@@ -227,7 +307,7 @@ describe("routing controller", () => {
         await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
         expect(JSON.parse(fetch.mock.calls[2][1].body).coordinates).toEqual([[1, 2], [3, 4], [5, 6]]);
 
-        panel.pointsList.querySelector(".routing-delete-point").click();
+        panel.pointsList.querySelector('[aria-label="Remove stop 1"]').click();
         await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
         expect(JSON.parse(fetch.mock.calls[3][1].body).coordinates).toEqual([[1, 2], [5, 6]]);
     });
@@ -554,20 +634,23 @@ describe("routing controller", () => {
 
         it("lists the ordered route points colour-coded like the pins and updates after a reorder or removed stop", async () => {
             const { summary, panel, map } = await showRoute();
-            const listed = () => [...summary.points.children].map((item) => [item.dataset.pointType, item.textContent]);
-            expect(listed()).toEqual([
-                ["start", "Start2.00000, 1.00000"],
-                ["destination", "Destination4.00000, 3.00000"]
+            const listed = () => [...summary.points.children].map((item) => [
+                item.dataset.pointType, item.querySelector(".route-summary-point-label").textContent
             ]);
+            expect(listed()).toEqual([
+                ["start", "Start"],
+                ["destination", "Destination"]
+            ]);
+            expect(summary.points.textContent).not.toContain("2.00000");
 
             panel.addStopButton.click();
             map.handlers.click({ lngLat: { lng: 5, lat: 6 } });
             await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
             await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
             expect(listed()).toEqual([
-                ["start", "Start2.00000, 1.00000"],
-                ["stop", "Stop 16.00000, 5.00000"],
-                ["destination", "Destination4.00000, 3.00000"]
+                ["start", "Start"],
+                ["stop", "Stop 1"],
+                ["destination", "Destination"]
             ]);
 
             const transfer = { value: "", setData(_type, value) { this.value = value; }, getData() { return this.value; } };
@@ -580,17 +663,18 @@ describe("routing controller", () => {
             await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
             await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
             expect(listed()).toEqual([
-                ["start", "Start2.00000, 1.00000"],
-                ["stop", "Stop 14.00000, 3.00000"],
-                ["destination", "Destination6.00000, 5.00000"]
+                ["start", "Start"],
+                ["stop", "Stop 1"],
+                ["destination", "Destination"]
             ]);
+            expect(JSON.parse(fetch.mock.calls[2][1].body).coordinates).toEqual([[1, 2], [3, 4], [5, 6]]);
 
-            panel.pointsList.querySelector(".routing-delete-point").click();
+            panel.pointsList.querySelector('[aria-label="Remove stop 1"]').click();
             await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
             await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
             expect(listed()).toEqual([
-                ["start", "Start2.00000, 1.00000"],
-                ["destination", "Destination6.00000, 5.00000"]
+                ["start", "Start"],
+                ["destination", "Destination"]
             ]);
         });
     });
@@ -691,7 +775,7 @@ describe("routing controller", () => {
             expect(summary.root.hidden).toBe(true);
             expect(marker.remove).toHaveBeenCalled();
             expect(map.source.setData).toHaveBeenLastCalledWith({ type: "FeatureCollection", features: [] });
-            expect(panel.startField.textContent).toBe("Tap to select location on map");
+            expect(panel.startField.textContent).toBe("Select start on map");
         });
 
         it("renders Fit route, Edit and Clear as focusable buttons with accessible names on the map page", () => {
@@ -732,7 +816,7 @@ describe("routing controller", () => {
         expect(map.source("walking-route").setData.mock.calls.at(-1)[0]).toBe(accepted);
         expect(summary.root.hidden).toBe(false);
         expect(summary.root.textContent).toBe(summaryText);
-        expect(summary.points.textContent).toContain("8.00000, 7.00000");
+        expect(JSON.parse(fetch.mock.calls[1][1].body).coordinates).toEqual([[1, 2], [7, 8]]);
         expect(map.fitBounds).toHaveBeenCalledTimes(fits);
     });
 
@@ -769,8 +853,9 @@ describe("routing controller", () => {
         pending.reject(new Error("offline"));
         await settle();
         expect(panel.status.textContent).toContain("Could not calculate");
-        expect(panel.startField.textContent).toContain("2.00000, 1.00000");
-        expect(panel.destinationField.textContent).toContain("4.00000, 3.00000");
+        expect(panel.startField.textContent).toBe("Change start on map");
+        expect(panel.destinationField.textContent).toBe("Change destination on map");
+        expect(panel.pointsList.querySelectorAll(".routing-point-row")).toHaveLength(2);
     });
 
     it.each(["clear", "close", "points", "profile", "lookup"])("ignores location completions superseded by %s", async (action) => {
@@ -806,7 +891,7 @@ describe("routing controller", () => {
         if (action === "lookup") {
             callbacks[1].success({ coords: { longitude: 11, latitude: 12 } });
             await settle();
-            expect(panel.startField.textContent).toContain("12.00000, 11.00000");
+            expect(JSON.parse(fetch.mock.calls.at(-1)[1].body).coordinates[0]).toEqual([11, 12]);
         }
     });
 
