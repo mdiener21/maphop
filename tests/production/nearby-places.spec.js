@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { stubThirdPartyNetwork } from '../e2e/support/network.js';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -9,9 +10,10 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         let searches = 0;
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
-        await page.route(url => url.protocol === 'https:', async route => {
+        await stubThirdPartyNetwork(page);
+        await page.route('https://api.heigit.org/**', async route => {
             const url = new URL(route.request().url());
-            if (url.pathname === '/geocode/reverse') {
+            if (url.pathname === '/pelias/v1/reverse') {
                 searches += 1;
                 expect(url.searchParams.get('boundary.circle.radius')).toBe('0.1');
                 const coordinates = [Number(url.searchParams.get('point.lon')), Number(url.searchParams.get('point.lat'))];
@@ -19,14 +21,12 @@ for (const width of [320, 390, 768, 1024, 1440]) {
                     type: 'Feature', geometry: { type: 'Point', coordinates },
                     properties: { name: 'Campus café', label: 'Campus café, Welthandelsplatz 1, Wien', distance: 0.037 }
                 }] } });
-            } else if (url.pathname.startsWith('/v2/directions/')) {
+            } else if (url.pathname.startsWith('/openrouteservice/v2/directions/')) {
                 const { coordinates } = route.request().postDataJSON();
                 await route.fulfill({ json: { features: [{
                     type: 'Feature', geometry: { type: 'LineString', coordinates },
                     properties: { summary: { distance: 1200, duration: 600 } }
                 }] } });
-            } else if (url.hostname === 'tile.openstreetmap.org') {
-                await route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') });
             } else await route.abort();
         });
 
@@ -91,7 +91,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         await page.locator('#routingSectionToggle').click();
         await page.locator('#routeStartButton').click();
         await canvas.click({ position: { x: 100, y: 200 } });
-        await expect(page.locator('#routeStartButton')).not.toContainText('Tap to select');
+        await expect(page.locator('#routeStartButton')).toHaveText('Change start on map');
         expect(searches).toBe(3);
         await expect(panel).toBeHidden();
         await page.locator('#routeDestinationButton').click();

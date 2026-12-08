@@ -375,7 +375,7 @@ When a route is successfully calculated, the route details appear in a summary s
 **Layout (responsive, one DOM component `#routeSummary` in `index.html`):**
 - **Mobile (< 700px):** bottom sheet, full width, docked above the safe-area inset, with a drag handle. It has two states:
   - *Collapsed (default):* one row about 64px tall showing profile icon, **distance**, **duration**, and an expand chevron. The map stays almost fully visible.
-  - *Expanded:* adds ascent/descent, the ordered point list (Start / Stop n / Destination), and the actions. Expand or collapse it by tapping the handle or the row, or by swiping up or down.
+  - *Expanded:* adds ascent/descent, the walking round-trip estimate, the ordered point list (Start / Stop n / Destination) with leg details, and the actions. Expand or collapse it by tapping the handle or the row, or by swiping up or down.
 - **Desktop (≥ 700px):** a floating card at the bottom-left, 320px wide, always expanded, so it never overlaps the control menu on the right. On narrower desktop windows it shrinks to `min(320px, 100vw − 448px)` so it still clears the open 400px menu. The toggle and chevron are hidden, and clicking the header does not change the expand state.
 - **Map controls:** while the sheet is visible, the bottom-docked map controls (re-center, compass, location, attribution), the status toast and the PWA install banner move up by the sheet's live height (`--route-summary-height`), following it as it expands or collapses. On desktop only the re-center and compass buttons, which share the bottom-left corner with the card, are lifted.
 - Uses the app's dark glass panel styling (`--panel`, `--panel-border`, `--accent`), not the default white MapLibre popup.
@@ -387,8 +387,10 @@ When a route is successfully calculated, the route details appear in a summary s
 - **Duration source:** ORS ignores elevation when it estimates time for foot profiles (see upstream GIScience/openrouteservice#1121), so a flat 3 km route and a steep 3 km climb get the same time.
   - **Hiking and Walking:** Maphop calculates the time on the device using **DIN 33466** (the German/Austrian alpine-club standard): flat time = distance ÷ 4 km/h, climb/descent time = ascent ÷ 300 m/h + descent ÷ 500 m/h, total = the larger of the two + half of the smaller. This is the primary duration shown, labelled "Hiking time (DIN 33466)". If ORS returns no ascent/descent, it falls back to the ORS duration.
   - **Mountain bike:** Maphop calculates a slope-aware riding time on the device: time = distance ÷ 18 km/h + ascent ÷ 750 m/h. Descent adds no time. The two constants were fitted to one recorded mountain-bike ride analysed in 200 m segments (16.5 km, 412 m up, 88 min including slow sections); against that ride's strict moving time (82 min) the estimate is about 10% conservative. It is labelled "Riding time (est.)" and is moving time only, without breaks. If ORS returns no ascent, it falls back to the ORS duration labelled "est.".
-  - Only one duration is shown at a time, never both. The Routing panel's time line shows the same duration and label as the sheet ("Hiking time (DIN 33466): …", "Riding time (est.): …" or "Time: … est.").
-- Point list: label plus rounded coordinates, colour-coded like the route pins (green start, blue stops, red destination).
+  - The Routing panel and sheet show the same outbound duration. For Hiking and Walking, they also show an out-and-back estimate. The return retraces the same route, with ascent and descent swapped in the DIN 33466 calculation. When elevation is unavailable, the round-trip estimate uses twice the ORS duration and displays “est.”.
+  - When the DIN 33466 method is used, its label links to an in-app guide from either view. The guide explains the calculation and gives a worked example. It notes that DIN 33466 is the standard in Austria and Germany and is deliberately conservative (it allows for groups and less experienced hikers), and that fit hikers typically beat these times by about 15–25%. It also describes SAC difficulty grades T1–T6 and links to the full SAC scale. It opens as a scrollable bottom sheet on phones and a centered dialog on desktop, with keyboard dismissal and focus returned to the link.
+- Both views show route point labels and pin colours (green start, blue stops, red destination). Between successive points, show routed distance and estimated time using the corresponding ORS segment and the chosen profile's timing method. If segment elevation is unavailable, use ORS time. For a route with two points and no segment details, use the route totals as the single leg. Coordinates are omitted from both views.
+- In the Routing panel, every selected point has a labelled trash button with a 44px touch target. Removing a point updates the pins, keeps the remaining points in order, and recalculates the route when at least two points remain. A lone point becomes the Start and can also be removed.
 
 **Actions:**
 - **Fit route:** zooms the map to the route bounds with a 40px margin. On phones the bottom padding adds the sheet's current height; on desktop the card is at the side, so only the margin is used.
@@ -406,7 +408,7 @@ When a route is successfully calculated, the route details appear in a summary s
 
 This change covers request lifetime only. The existing routing controller interface and the summary sheet described in §4.13 remain in place, including slope-aware durations, point details, and Fit/Edit/Clear actions.
 
-- A route calculation belongs to the ordered points and routing profile captured when it starts. Geometry, distance, duration, and summary coordinates must all describe that same calculation.
+- A route calculation belongs to the ordered points and routing profile captured when it starts. Geometry, distances, times, and the summary point order must all describe that same calculation.
 - Changing points or profile, clearing the route, or closing routing invalidates earlier route calculations and pending routing location lookups. Starting another location lookup supersedes the previous lookup.
 - Invalidated work cannot change route geometry, markers, summary, or status, whether it completes successfully or fails. Closing and reopening routing does not make earlier work valid again.
 - Abort route requests where possible, and independently check that each completion still belongs to the current calculation after asynchronous work. Browser location lookups that cannot be aborted are ignored when invalidated.
@@ -530,8 +532,9 @@ Routing panel → select start + destination (+ optional stops) → route reques
   → app computes DIN 33466 time for foot profiles and the riding-time formula for bike, from ascent/descent (fallback: ORS time)
   → map fits to route; summary sheet slides up (mobile: collapsed row with distance + time;
     desktop: bottom-left card)
-  → mobile: tap/swipe up → expanded (ascent/descent, point list, Fit / Edit / Clear)
-  → Edit → menu opens on Routing | Clear → route + sheet removed | × → sheet hidden, route stays
+  → mobile: tap/swipe up → expanded (ascent/descent, round-trip walking time, point list with leg details, Fit / Edit / Clear)
+  → Edit → Routing panel → remove a point with its trash button → recalculate remaining route
+  → Clear → route + sheet removed | × → sheet hidden, route stays
 ```
 
 ---

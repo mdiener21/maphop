@@ -4,7 +4,13 @@
 
 ### Added
 
+- Route legs show distance and estimated travel time. Walking routes also show an out-and-back time adjusted for ascent and descent.
+- The DIN 33466 link explains hiking time estimates and SAC grades T1–T6. It notes the method is the Austrian and German standard, deliberately conservative, and that fit hikers are typically 15–25% faster.
+
 ### Changed
+
+- Route point lists use labels in place of coordinates. Every selected point can be removed with a touch-friendly trash button.
+- The hiking time guide is now a controller factory with unit tests. The timing method name is defined once on the timing profile.
 
 ### Fixed
 

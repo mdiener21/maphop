@@ -6,6 +6,7 @@ import {
 } from "../favorite-store.js";
 import { fetchOpenMeteoElevation, resolveFavoriteElevation } from "../favorite-elevation.js";
 import { buildSharedLocationUrl } from "./share-location.js";
+import { createTrashIcon } from "./trash-icon.js";
 
 const MSG_INDEXEDDB_UNAVAILABLE = "IndexedDB is not available in this browser.";
 
@@ -33,27 +34,6 @@ function chooseElevationValue({ deviceElevation, openMeteoElevation }) {
     );
 
     return useDevice ? deviceElevation : openMeteoElevation;
-}
-
-function createTrashIcon() {
-    const namespace = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(namespace, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("fill", "none");
-    svg.setAttribute("stroke-width", "2");
-    svg.setAttribute("stroke-linecap", "round");
-    svg.setAttribute("stroke-linejoin", "round");
-    svg.setAttribute("aria-hidden", "true");
-
-    [["path", { d: "M3 6h18" }], ["path", { d: "M8 6V4h8v2" }], ["path", { d: "M19 6l-1 14H6L5 6" }], ["path", { d: "M10 11v6" }], ["path", { d: "M14 11v6" }]].forEach(([tagName, attributes]) => {
-        const node = document.createElementNS(namespace, tagName);
-        Object.entries(attributes).forEach(([name, value]) => {
-            node.setAttribute(name, value);
-        });
-        svg.append(node);
-    });
-
-    return svg;
 }
 
 function createShareIcon() {

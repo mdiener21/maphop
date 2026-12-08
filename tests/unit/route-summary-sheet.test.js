@@ -4,11 +4,11 @@ import { createRouteSummarySheet } from "../../src/js/map/route-summary-sheet.js
 function makeSummary() {
     const root = document.createElement("section");
     root.hidden = true;
-    root.innerHTML = `<button class="toggle"></button><div class="header"><span class="profile"></span><strong></strong><span class="duration"></span><button class="close"></button></div><p hidden></p><ol></ol><button class="fit"></button><button class="edit"></button><button class="clear"></button>`;
+    root.innerHTML = `<button class="toggle"></button><div class="header"><span class="profile"></span><strong></strong><span class="duration"></span><button class="close"></button></div><p hidden></p><p class="round-trip" hidden></p><ol></ol><button class="fit"></button><button class="edit"></button><button class="clear"></button>`;
     document.body.append(root);
     const find = (selector) => root.querySelector(selector);
     return {
-        root, profile: find(".profile"), distance: find("strong"), duration: find(".duration"), elevation: find("p"),
+        root, profile: find(".profile"), distance: find("strong"), duration: find(".duration"), elevation: find("p"), roundTrip: find(".round-trip"),
         closeButton: find(".close"), toggle: find(".toggle"), header: find(".header"), points: find("ol"),
         fitButton: find(".fit"), editButton: find(".edit"), clearButton: find(".clear")
     };
