@@ -118,3 +118,64 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         expect(errors).toEqual([]);
     });
 }
+
+for (const width of [390, 1280]) {
+    test(`nearby panel routes from and to the pinned spot at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        const routeRequests = [];
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await stubThirdPartyNetwork(page);
+        await page.route('https://api.heigit.org/**', async route => {
+            const url = new URL(route.request().url());
+            if (url.pathname === '/pelias/v1/reverse') {
+                const coordinates = [Number(url.searchParams.get('point.lon')), Number(url.searchParams.get('point.lat'))];
+                await route.fulfill({ json: { features: [{
+                    type: 'Feature', geometry: { type: 'Point', coordinates },
+                    properties: { name: 'Campus café', label: 'Campus café, Welthandelsplatz 1, Wien', distance: 0.037 }
+                }] } });
+            } else if (url.pathname.startsWith('/openrouteservice/v2/directions/')) {
+                const { coordinates } = route.request().postDataJSON();
+                routeRequests.push(coordinates);
+                await route.fulfill({ json: { features: [{
+                    type: 'Feature', geometry: { type: 'LineString', coordinates },
+                    properties: { summary: { distance: 1200, duration: 600 } }
+                }] } });
+            } else await route.abort();
+        });
+
+        await page.goto('/');
+        const canvas = page.locator('.maplibregl-canvas');
+        await expect(canvas).toBeVisible();
+        const x = width >= 700 ? 450 : 100;
+        const panel = page.getByRole('region', { name: 'Nearby places' });
+        const routeFrom = panel.getByRole('button', { name: 'Route from here' });
+        const routeTo = panel.getByRole('button', { name: 'Route to here' });
+
+        await canvas.click({ position: { x, y: 200 } });
+        await expect(panel).toContainText('Campus café');
+        await expect(routeTo).toBeHidden();
+        const fromBounds = await routeFrom.boundingBox();
+        expect(fromBounds.height).toBeGreaterThanOrEqual(44);
+        await routeFrom.click();
+        await expect(panel).toBeHidden();
+        await expect(page.locator('.search-location-marker')).toHaveCount(0);
+        await expect(page.locator('#routeStartButton')).toHaveText('Change start on map');
+        await expect(page.locator('#routeStatus')).toHaveText('Now select a destination.');
+        expect(routeRequests).toHaveLength(0);
+
+        await page.getByRole('button', { name: 'Close map controls' }).click();
+        await canvas.click({ position: { x, y: 120 } });
+        await expect(panel).toContainText('Campus café');
+        await routeTo.focus();
+        await page.keyboard.press('Enter');
+        await expect(panel).toBeHidden();
+        await expect(page.locator('#routeSummary')).toBeVisible();
+        await expect(page.locator('#routeSummaryDistance')).toHaveText('1.2 km');
+        expect(routeRequests).toHaveLength(1);
+        expect(routeRequests[0]).toHaveLength(2);
+        // Start was tapped lower on screen (y 200) than the destination (y 120), so it lies further south.
+        expect(routeRequests[0][0][1]).toBeLessThan(routeRequests[0][1][1]);
+        expect(errors).toEqual([]);
+    });
+}

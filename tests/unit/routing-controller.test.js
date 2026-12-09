@@ -240,6 +240,64 @@ describe("routing controller", () => {
         expect(fetch.mock.calls[1][0]).toBe("https://api.heigit.org/openrouteservice/v2/directions/cycling-mountain/geojson");
     });
 
+    describe("setPoint shortcut", () => {
+        function setup() {
+            const map = makeMap();
+            const { maplibregl } = makeMaplibreMocks();
+            global.fetch = vi.fn().mockResolvedValue(routeResponse(1200, 540));
+            const panel = makePanel();
+            const onMenuOpen = vi.fn();
+            const controller = createRoutingController({ map, maplibregl, apiKey: "test", panel, onMenuOpen, onStatus: vi.fn() });
+            return { map, panel, controller, onMenuOpen };
+        }
+
+        it("opens routing with the start set and asks for a destination", () => {
+            const { panel, controller, onMenuOpen } = setup();
+            expect(controller.hasStart).toBe(false);
+            controller.setPoint("start", [1, 2]);
+            expect(panel.root.hidden).toBe(false);
+            expect(controller.hasStart).toBe(true);
+            expect(panel.startField.textContent).toBe("Change start on map");
+            expect(panel.status.textContent).toBe("Now select a destination.");
+            expect(onMenuOpen).toHaveBeenCalledOnce();
+            expect(fetch).not.toHaveBeenCalled();
+        });
+
+        it("ignores a destination before a start exists", () => {
+            const { panel, controller } = setup();
+            controller.setPoint("destination", [3, 4]);
+            expect(panel.root.hidden).toBe(true);
+            expect(controller.hasStart).toBe(false);
+            expect(fetch).not.toHaveBeenCalled();
+        });
+
+        it("sets or replaces the destination, keeps stops and recalculates", async () => {
+            const { map, panel, controller, onMenuOpen } = setup();
+            controller.open();
+            selectStartAndDestination(panel, map);
+            panel.addStopButton.click();
+            map.handlers.click({ lngLat: { lng: 5, lat: 6 } });
+            await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+
+            controller.setPoint("destination", [7, 8]);
+            await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+            expect(JSON.parse(fetch.mock.calls[2][1].body).coordinates).toEqual([[1, 2], [5, 6], [7, 8]]);
+            expect(onMenuOpen).toHaveBeenCalledOnce();
+        });
+
+        it("replaces the start of an existing route and recalculates", async () => {
+            const { map, panel, controller } = setup();
+            controller.open();
+            selectStartAndDestination(panel, map);
+            await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+
+            controller.setPoint("start", [9, 10]);
+            await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+            expect(JSON.parse(fetch.mock.calls[1][1].body).coordinates).toEqual([[9, 10], [3, 4]]);
+            expect(panel.status.textContent).not.toBe("Now select a destination.");
+        });
+    });
+
     it("restores the route overlay when the map style resets while a route request is pending", async () => {
         const map = makeStyleResetMap();
         const panel = makePanel();

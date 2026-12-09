@@ -1697,6 +1697,7 @@ body::before {
 .nearby-places-results strong { grid-column: 1; font-size: 0.95rem; font-weight: 600; }
 .nearby-place-address { grid-column: 1; color: var(--text-muted); font-size: 0.8rem; }
 .nearby-place-distance { grid-column: 2; grid-row: 1; color: var(--accent); font-size: 0.75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nearby-places-actions { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--panel-border); }
 .nearby-places-footer { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--panel-border); }
 .nearby-places-footer .place-search-credit { flex: 1; margin: 0; line-height: 1.6; }
 .nearby-places-footer button { flex: 0 0 80px; }
@@ -1729,6 +1730,7 @@ body::before {
     .nearby-places-results li { padding: 20px 0; gap: 8px 12px; }
     .nearby-places-results strong { line-height: 1.5; }
     .nearby-place-address { line-height: 1.6; }
+    .nearby-places-actions { flex-shrink: 0; }
     .nearby-places-footer { flex-shrink: 0; padding: 20px 0; }
     #app:has(.nearby-places:not([hidden])) :is(.recenter-button, .compass-button, .status-toast, .attribution-widget, .location-control-button, .install-banner) { margin-bottom: 0; }
     #app:has(.nearby-places:not([hidden])) :is(.recenter-button, .compass-button) {

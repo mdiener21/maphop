@@ -12,10 +12,11 @@ function resultBounds(bbox) {
         && bbox[0] < bbox[2] && bbox[1] < bbox[3] ? [southwest, northeast] : null;
 }
 
-export function createPlaceSearchController({ map, maplibregl, apiKey, form, input, clearButton, status, results, nearby, onMenuClose, onSelect, onClear, canInspectMap = () => true }) {
+export function createPlaceSearchController({ map, maplibregl, apiKey, form, input, clearButton, status, results, nearby, onMenuClose, onSelect, onClear, canInspectMap = () => true, canRouteTo = () => false, onRoute = () => {} }) {
     let pendingRequest = null;
     let requestVersion = 0;
     let marker = null;
+    let nearbyCoordinate = null;
 
     function invalidateRequest() {
         requestVersion += 1;
@@ -35,6 +36,7 @@ export function createPlaceSearchController({ map, maplibregl, apiKey, form, inp
         input.value = "";
         marker?.remove();
         marker = null;
+        nearbyCoordinate = null;
         invalidateRequest();
         onClear();
     }
@@ -143,6 +145,8 @@ export function createPlaceSearchController({ map, maplibregl, apiKey, form, inp
         clearButton.hidden = false;
         onSelect();
 
+        nearbyCoordinate = coordinates;
+        nearby.routeToButton.hidden = !canRouteTo();
         nearby.root.hidden = false;
         const feedback = nearby.status;
         const list = nearby.results;
@@ -195,6 +199,15 @@ export function createPlaceSearchController({ map, maplibregl, apiKey, form, inp
         button.addEventListener("click", () => {
             clearSearch();
             map.getCanvas?.().focus();
+        });
+    });
+    [[nearby.routeFromButton, "start"], [nearby.routeToButton, "destination"]].forEach(([button, type]) => {
+        button.addEventListener("click", () => {
+            const coordinate = nearbyCoordinate;
+            if (!coordinate) return;
+            clearSearch();
+            map.getCanvas?.().focus();
+            onRoute(type, coordinate);
         });
     });
     if (typeof ResizeObserver === "function") new ResizeObserver(publishNearbyHeight).observe(nearby.root);

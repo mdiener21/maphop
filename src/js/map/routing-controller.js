@@ -444,6 +444,20 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
         if (selectedType === "start") onMenuOpen?.();
     }
 
+    // Shortcut for on-map selection (e.g. "Route from here" in the nearby panel).
+    function setPoint(type, coordinate) {
+        if (type === "destination" && !start) return;
+        if (!active) open();
+        selection = null;
+        if (type === "start") start = coordinate;
+        else destination = coordinate;
+        refreshRoute();
+        if (!destination) {
+            panel.status.textContent = "Now select a destination.";
+            onMenuOpen?.();
+        }
+    }
+
     function open() {
         active = true;
         panel.root.hidden = false;
@@ -510,5 +524,9 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
     panel.currentLocationButton.addEventListener("click", useCurrentLocation);
     panel.clearButton.addEventListener("click", clear);
     panel.closeButton.addEventListener("click", close);
-    return { clear, close, ensureAfterStyleLoad: syncRoute, open, get isSelecting() { return active && selection !== null; } };
+    return {
+        clear, close, ensureAfterStyleLoad: syncRoute, open, setPoint,
+        get hasStart() { return start !== null; },
+        get isSelecting() { return active && selection !== null; }
+    };
 }

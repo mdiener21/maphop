@@ -20,11 +20,11 @@ This file is the low-context index for the codebase. Use it to find the right mo
 | Terrain and hillshade lifecycle | `src/js/map/terrain-controller.js` |
 | Attribution widget rendering or open/close state | `src/js/map/attribution-controller.js` |
 | Menu open state or expandable sections | `src/js/map/menu-controller.js` |
-| Menu place search, map-click nearby panel, ORS forward/reverse geocoding requests, selection and search pin | `src/js/map/place-search-controller.js` |
+| Menu place search, map-click nearby panel (incl. Route from/to here buttons, routed via injected `onRoute`), ORS forward/reverse geocoding requests, selection and search pin | `src/js/map/place-search-controller.js` |
 | Favorites rendering, share/save/delete flows, or map navigation from favorites | `src/js/map/favorites-panel.js` |
 | Shared location URL format and deep-link parsing | `src/js/map/share-location.js` |
 | PWA install prompt and iOS install hint behavior | `src/js/map/install-prompt-controller.js` |
-| Routing panel, ORS requests, route overlay/pins, route profile metadata (label, icon, timing method), the chosen route duration (DIN 33466, mountain-bike riding time, or ORS "est.") for panel and sheet, route bounds and Fit route / auto-fit per new route | `src/js/map/routing-controller.js` |
+| Routing panel, `setPoint` shortcut for start/destination, ORS requests, route overlay/pins, route profile metadata (label, icon, timing method), the chosen route duration (DIN 33466, mountain-bike riding time, or ORS "est.") for panel and sheet, route bounds and Fit route / auto-fit per new route | `src/js/map/routing-controller.js` |
 | Route Summary Sheet UI (`#routeSummary`): render, show/hide/× dismiss, expand/collapse by tap/swipe (phones only), point list, Fit route / Edit / Clear button wiring, and live height publishing (`--route-summary-height`) | `src/js/map/route-summary-sheet.js` |
 | DIN 33466 hiking-time calculator (pure `estimateHikingDuration`) used by `routing-controller.js` (duration choice for the sheet and panel) | `src/js/map/hiking-time.js` |
 | Routing time label and DIN 33466 help dialog interaction | `src/js/map/hiking-time-guide.js` |

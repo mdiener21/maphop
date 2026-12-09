@@ -8,7 +8,7 @@ const place = (overrides = {}) => ({
     ...overrides
 });
 
-let form, input, clearButton, status, results, nearby, map, markers, close, select, clear, fetchMock;
+let form, input, clearButton, status, results, nearby, map, markers, close, select, clear, fetchMock, route, hasStart;
 
 function setup(apiKey = "test-key", canInspectMap = () => true) {
     createPlaceSearchController({ map, maplibregl: { Marker: class {
@@ -16,7 +16,7 @@ function setup(apiKey = "test-key", canInspectMap = () => true) {
         setLngLat(center) { this.center = center; return this; }
         addTo() { return this; }
         getElement() { return this.element; }
-    } }, apiKey, form, input, clearButton, status, results, nearby, canInspectMap, onMenuClose: close, onSelect: select, onClear: clear });
+    } }, apiKey, form, input, clearButton, status, results, nearby, canInspectMap, canRouteTo: () => hasStart, onRoute: route, onMenuClose: close, onSelect: select, onClear: clear });
 }
 
 function clickMap(lng = 16.408, lat = 48.213, originalEvent = { target: document.body }) {
@@ -37,10 +37,10 @@ beforeEach(() => {
     status = document.querySelector("p"); results = document.querySelector("ul");
     const root = document.createElement("section");
     root.className = "nearby-places"; root.hidden = true;
-    root.innerHTML = '<h2>Nearby places</h2><p role="status"></p><ul></ul><button>Close nearby places</button><button>Clear nearby places</button>';
+    root.innerHTML = '<h2>Nearby places</h2><p role="status"></p><ul></ul><button>Close nearby places</button><button>Clear nearby places</button><button>Route from here</button><button hidden>Route to here</button>';
     document.body.append(root);
-    nearby = { root, status: root.querySelector("p"), results: root.querySelector("ul"), closeButton: root.querySelectorAll("button")[0], clearButton: root.querySelectorAll("button")[1] };
-    map = { flyTo: vi.fn(), fitBounds: vi.fn(), on: vi.fn() }; markers = []; close = vi.fn(); select = vi.fn(); clear = vi.fn();
+    nearby = { root, status: root.querySelector("p"), results: root.querySelector("ul"), closeButton: root.querySelectorAll("button")[0], clearButton: root.querySelectorAll("button")[1], routeFromButton: root.querySelectorAll("button")[2], routeToButton: root.querySelectorAll("button")[3] };
+    map = { flyTo: vi.fn(), fitBounds: vi.fn(), on: vi.fn(), getCanvas: () => ({ focus: vi.fn() }) }; markers = []; close = vi.fn(); select = vi.fn(); clear = vi.fn(); route = vi.fn(); hasStart = false;
     fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [place()] }) });
     vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
@@ -48,6 +48,25 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("menu place search", () => {
+    it("offers only Route from here until a routing start exists", () => {
+        setup(); clickMap();
+        expect(nearby.routeFromButton.hidden).toBe(false);
+        expect(nearby.routeToButton.hidden).toBe(true);
+        hasStart = true; clickMap(16.409, 48.214);
+        expect(nearby.routeToButton.hidden).toBe(false);
+    });
+
+    it.each([["routeFromButton", "start"], ["routeToButton", "destination"]])("%s routes the pinned spot and dismisses the panel", (button, type) => {
+        fetchMock.mockReturnValueOnce(new Promise(() => {}));
+        hasStart = true;
+        setup(); clickMap(16.5, 48.3);
+        nearby[button].click();
+        expect(route).toHaveBeenCalledExactlyOnceWith(type, [16.5, 48.3]);
+        expect(nearby.root.hidden).toBe(true);
+        expect(markers[0].remove).toHaveBeenCalledOnce();
+        expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+    });
+
     it.each(["maplibregl-marker", "maplibregl-popup"])("preserves clicks on %s", className => {
         const target = document.createElement("div"); target.className = className;
         setup(); clickMap(16.408, 48.213, { target });
