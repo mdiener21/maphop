@@ -68,8 +68,8 @@ function createFavoriteSignature(favorite) {
     ].join("|");
 }
 
-function addElevationFields(target, favorite) {
-    if (!Number.isFinite(favorite.elevationMeters)) {
+export function addElevationFields(target, favorite) {
+    if (!Number.isFinite(favorite?.elevationMeters)) {
         return target;
     }
 

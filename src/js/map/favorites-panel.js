@@ -412,7 +412,8 @@ export function createFavoritesPanel({
             return;
         }
 
-        if (!favoriteNameModalBackdrop?.hidden || selectionActive) {
+        const nameModalOpen = Boolean(favoriteNameModalBackdrop) && !favoriteNameModalBackdrop.hidden;
+        if (nameModalOpen || selectionActive) {
             event.preventDefault();
             cancelFavoriteFlow();
         }

@@ -1,3 +1,5 @@
+import { addElevationFields } from "./favorite-store.js";
+
 const exportFormatName = "maphop-favorites";
 const maxImportFileSizeBytes = 64 * 1024;
 const maxImportFavorites = 250;
@@ -68,22 +70,7 @@ function normalizeFavoriteRecord(record) {
         createdAt: Number.isFinite(createdAt) && createdAt > 0 ? Math.trunc(createdAt) : Date.now()
     };
 
-    return addElevationMetadata(favorite, elevationSourceRecord);
-}
-
-function addElevationMetadata(target, favorite) {
-    if (!Number.isFinite(favorite?.elevationMeters)) {
-        return target;
-    }
-
-    target.elevationMeters = favorite.elevationMeters;
-    target.elevationSource = typeof favorite.elevationSource === "string" ? favorite.elevationSource : "unknown";
-
-    if (Number.isFinite(favorite.elevationAccuracyMeters)) {
-        target.elevationAccuracyMeters = favorite.elevationAccuracyMeters;
-    }
-
-    return target;
+    return addElevationFields(favorite, elevationSourceRecord);
 }
 
 function createExportPayload(favorites) {
@@ -95,7 +82,7 @@ function createExportPayload(favorites) {
                 type: "Point",
                 coordinates: [favorite.longitude, favorite.latitude]
             },
-            properties: addElevationMetadata({
+            properties: addElevationFields({
                 name: favorite.name,
                 createdAt: favorite.createdAt
             }, favorite)

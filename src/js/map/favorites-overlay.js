@@ -66,6 +66,8 @@ export function createFavoritesOverlay(map) {
     let currentPopup = null;
     let currentFavorites = [];
     let visible = localStorage.getItem(storageKey) === "1";
+    // Layer listeners live on the map and survive style changes; attach them only once.
+    let layerListenersAttached = false;
 
     function isReady() {
         return map.getSource(sourceId) !== undefined;
@@ -100,10 +102,13 @@ export function createFavoritesOverlay(map) {
                         "icon-allow-overlap": true
                     }
                 });
+            }
 
+            if (!layerListenersAttached) {
                 map.on("mouseenter", layerId, onMouseEnter);
                 map.on("mouseleave", layerId, onMouseLeave);
                 map.on("click", layerId, onClick);
+                layerListenersAttached = true;
             }
 
             map.setLayoutProperty(layerId, "visibility", visible ? "visible" : "none");

@@ -74,6 +74,20 @@ beforeEach(() => {
 });
 
 describe("createFavoritesOverlay", () => {
+    it("attaches pin listeners once, even after a style change re-adds the layer", () => {
+        const map = makeMap();
+        const overlay = createFavoritesOverlay(map);
+
+        overlay.ensureAfterStyleLoad();
+        map.getLayer.mockReturnValue(undefined);
+        overlay.ensureAfterStyleLoad();
+
+        expect(map.addLayer).toHaveBeenCalledTimes(2);
+        for (const eventName of ["mouseenter", "mouseleave", "click"]) {
+            expect(map.on.mock.calls.filter(([name]) => name === eventName)).toHaveLength(1);
+        }
+    });
+
     it("recognizes visible favorite pins so map inspection can leave their clicks alone", () => {
         const map = makeMap();
         map.queryRenderedFeatures = vi.fn(() => [{ id: "favorite" }]);
