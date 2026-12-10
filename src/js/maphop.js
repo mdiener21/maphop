@@ -106,6 +106,8 @@ const placeSearchController = createPlaceSearchController({
     nearby: dom.nearbyPlaces,
     canInspectMap: (event) => !routingController.isSelecting && !favoritesPanel.isSelecting
         && !favoritesOverlay.hasPinAt(event.point),
+    canRouteTo: () => routingController.hasStart,
+    onRoute: (type, coordinate) => routingController.setPoint(type, coordinate),
     onMenuClose: () => menuController.close(),
     onSelect: () => {
         tracker.following = false;

@@ -4,6 +4,8 @@
 
 ### Added
 
+- The nearby places panel has Route from here and Route to here buttons that use the tapped spot as the routing start or destination.
+
 ### Changed
 
 ### Fixed

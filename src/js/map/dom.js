@@ -22,7 +22,9 @@ export function getMapPageDom() {
             status: document.getElementById("nearbyPlacesStatus"),
             results: document.getElementById("nearbyPlacesResults"),
             closeButton: document.getElementById("nearbyPlacesCloseButton"),
-            clearButton: document.getElementById("nearbyPlacesClearButton")
+            clearButton: document.getElementById("nearbyPlacesClearButton"),
+            routeFromButton: document.getElementById("nearbyRouteFromButton"),
+            routeToButton: document.getElementById("nearbyRouteToButton")
         },
         locateButton: document.getElementById("locateButton"),
         mapLocationToggleButton: document.getElementById("mapLocationToggleButton"),
