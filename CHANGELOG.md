@@ -4,7 +4,11 @@
 
 ### Added
 
+- The nearby places panel has Route from here and Route to here buttons that use the tapped spot as the routing start or destination.
+
 ### Changed
+
+- Internal simplification with no change in behavior: favorite storage shares one IndexedDB write helper, the location tracker shares its geometry helpers, the map bootstrap restores style overlays from one function, and place search, routing drag and the favorites Escape handling drop duplicated code.
 
 ### Fixed
 
