@@ -412,13 +412,7 @@ export function createFavoritesPanel({
             return;
         }
 
-        if (!favoriteNameModalBackdrop?.hidden) {
-            event.preventDefault();
-            cancelFavoriteFlow();
-            return;
-        }
-
-        if (selectionActive) {
+        if (!favoriteNameModalBackdrop?.hidden || selectionActive) {
             event.preventDefault();
             cancelFavoriteFlow();
         }

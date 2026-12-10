@@ -4,6 +4,14 @@ function validCoordinates(coordinates) {
         && Number.isFinite(coordinates[1]) && Math.abs(coordinates[1]) <= 90;
 }
 
+function isPlaceFeature(feature) {
+    return feature?.geometry?.type === "Point" && validCoordinates(feature.geometry.coordinates);
+}
+
+function countPlaces(count) {
+    return `${count} ${count === 1 ? "place" : "places"}`;
+}
+
 function resultBounds(bbox) {
     if (!Array.isArray(bbox) || bbox.length !== 4) return null;
     const southwest = bbox.slice(0, 2);
@@ -41,14 +49,17 @@ export function createPlaceSearchController({ map, maplibregl, apiKey, form, inp
         onClear();
     }
 
+    function placeMarker(coordinates, label) {
+        marker?.remove();
+        marker = new maplibregl.Marker({ color: "#6ff2bd" }).setLngLat(coordinates).addTo(map);
+        marker.getElement().classList.add("search-location-marker");
+        marker.getElement().setAttribute("aria-label", label);
+    }
+
     function selectPlace(feature, name) {
         onMenuClose();
         input.blur();
-        marker?.remove();
-        marker = new maplibregl.Marker({ color: "#6ff2bd" })
-            .setLngLat(feature.geometry.coordinates.slice(0, 2)).addTo(map);
-        marker.getElement().classList.add("search-location-marker");
-        marker.getElement().setAttribute("aria-label", name);
+        placeMarker(feature.geometry.coordinates.slice(0, 2), name);
         marker.getElement().title = name;
         const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 700;
         const bounds = resultBounds(feature.bbox);
@@ -58,8 +69,7 @@ export function createPlaceSearchController({ map, maplibregl, apiKey, form, inp
     }
 
     function renderResults(features) {
-        const places = features.filter(feature => feature?.geometry?.type === "Point"
-            && validCoordinates(feature.geometry.coordinates)).slice(0, 5);
+        const places = features.filter(isPlaceFeature).slice(0, 5);
         for (const feature of places) {
             const properties = feature.properties ?? {};
             const name = String(properties.name || properties.label || "Unnamed place");
@@ -84,7 +94,7 @@ export function createPlaceSearchController({ map, maplibregl, apiKey, form, inp
             item.append(button);
             results.append(item);
         }
-        status.textContent = places.length ? `${places.length} ${places.length === 1 ? "place" : "places"} found.`
+        status.textContent = places.length ? `${countPlaces(places.length)} found.`
             : "No places found. Try a fuller name.";
     }
 
@@ -139,9 +149,7 @@ export function createPlaceSearchController({ map, maplibregl, apiKey, form, inp
         if (!validCoordinates(coordinates)) return;
         clearSearch();
         onMenuClose();
-        marker = new maplibregl.Marker({ color: "#6ff2bd" }).setLngLat(coordinates).addTo(map);
-        marker.getElement().classList.add("search-location-marker");
-        marker.getElement().setAttribute("aria-label", "Nearby places");
+        placeMarker(coordinates, "Nearby places");
         clearButton.hidden = false;
         onSelect();
 
@@ -158,8 +166,7 @@ export function createPlaceSearchController({ map, maplibregl, apiKey, form, inp
             "boundary.circle.radius": "0.1", sources: "openstreetmap", layers: "venue,address,street", size: "3"
         });
         requestPlaces(url, features => {
-            const places = features.filter(feature => feature?.geometry?.type === "Point"
-                && validCoordinates(feature.geometry.coordinates)
+            const places = features.filter(feature => isPlaceFeature(feature)
                 && (!Number.isFinite(feature.properties?.distance)
                     || (feature.properties.distance >= 0 && feature.properties.distance <= 0.1))).slice(0, 3);
             for (const feature of places) {
@@ -182,7 +189,7 @@ export function createPlaceSearchController({ map, maplibregl, apiKey, form, inp
                 }
                 list.append(item);
             }
-            feedback.textContent = places.length ? `${places.length} ${places.length === 1 ? "place" : "places"} within about 100 m` : "No places found nearby.";
+            feedback.textContent = places.length ? `${countPlaces(places.length)} within about 100 m` : "No places found nearby.";
             publishNearbyHeight();
         }, feedback);
     }
