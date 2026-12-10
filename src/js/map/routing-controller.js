@@ -240,10 +240,13 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
                 row.append(leg);
             }
 
-            const startDrag = (event) => {
+            const markDragging = () => {
                 draggedPointIndex = index;
                 clearDragState();
                 row.classList.add("is-dragging");
+            };
+            const startDrag = (event) => {
+                markDragging();
                 event.dataTransfer?.setData("text/plain", String(index));
             };
             row.addEventListener("dragstart", startDrag);
@@ -266,11 +269,7 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
                 draggedPointIndex = null;
                 clearDragState();
             });
-            handle.addEventListener("pointerdown", () => {
-                draggedPointIndex = index;
-                clearDragState();
-                row.classList.add("is-dragging");
-            });
+            handle.addEventListener("pointerdown", markDragging);
             handle.addEventListener("pointerup", (event) => {
                 const targetRow = document.elementFromPoint(event.clientX, event.clientY)?.closest(".routing-point-row");
                 const targetIndex = Number(targetRow?.dataset.pointIndex);

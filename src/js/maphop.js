@@ -23,6 +23,7 @@ import { createTerrainController } from "./map/terrain-controller.js";
 const fallbackBaseLayerKey = "openfreemap";
 const defaultCenter = [14.268, 46.59026];
 const defaultZoom = 15;
+const openRouteServiceApiKey = import.meta.env.VITE_OPENROUTESERVICE_API_KEY ?? "";
 const sharedLocation = parseSharedLocationFromUrl();
 
 const dom = getMapPageDom();
@@ -101,7 +102,7 @@ const favoritesOverlay = createFavoritesOverlay(map);
 const placeSearchController = createPlaceSearchController({
     map,
     maplibregl,
-    apiKey: import.meta.env.VITE_OPENROUTESERVICE_API_KEY ?? "",
+    apiKey: openRouteServiceApiKey,
     ...dom.placeSearch,
     nearby: dom.nearbyPlaces,
     canInspectMap: (event) => !routingController.isSelecting && !favoritesPanel.isSelecting
@@ -124,7 +125,7 @@ const favoriteCloudStore = createFavoriteCloudStore();
 const routingController = createRoutingController({
     map,
     maplibregl,
-    apiKey: import.meta.env.VITE_OPENROUTESERVICE_API_KEY ?? "",
+    apiKey: openRouteServiceApiKey,
     panel: dom.routingPanel,
     summary: dom.routeSummary,
     onMenuClose: () => menuController.setOpen(false),
@@ -161,15 +162,18 @@ const baseLayerController = createBaseLayerController({
     layerOptionElements: dom.layerOptionElements,
     initialActiveKey: initialBaseLayerKey,
     onStatus: setStatus,
-    onStyleReady: () => {
-        terrainController.ensureAfterStyleLoad();
-        tracker.ensureOverlayAfterStyleLoad();
-        favoritesOverlay.ensureAfterStyleLoad();
-        routingController.ensureAfterStyleLoad();
-    },
+    onStyleReady: restoreMapOverlays,
     onActiveLayerChanged: refreshAttribution,
     onMenuClose: () => menuController.setOpen(false)
 });
+
+// Style loads discard custom sources/layers; re-add them in a fixed order.
+function restoreMapOverlays() {
+    terrainController.ensureAfterStyleLoad();
+    tracker.ensureOverlayAfterStyleLoad();
+    favoritesOverlay.ensureAfterStyleLoad();
+    routingController.ensureAfterStyleLoad();
+}
 
 const installPromptController = createInstallPromptController({
     installBanner: dom.installBanner,
@@ -195,13 +199,8 @@ function toggleLocationTracking() {
     tracker.start();
 }
 
-dom.locateButton.addEventListener("click", () => {
-    toggleLocationTracking();
-});
-
-dom.mapLocationToggleButton.addEventListener("click", () => {
-    toggleLocationTracking();
-});
+dom.locateButton.addEventListener("click", toggleLocationTracking);
+dom.mapLocationToggleButton.addEventListener("click", toggleLocationTracking);
 
 dom.layerMenuButton.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -269,19 +268,19 @@ map.on("dragstart", () => {
     document.addEventListener(eventName, () => tracker.registerActivity(), { passive: true });
 });
 
-document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden" && tracker.isActive) {
-        tracker.clearLocation();
-        tracker.stop();
-    }
-});
-
-window.addEventListener("pagehide", () => {
+// Location stays on-device and is dropped as soon as the page is hidden.
+function stopTrackingInBackground() {
     if (tracker.isActive) {
         tracker.clearLocation();
         tracker.stop();
     }
+}
+
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") stopTrackingInBackground();
 });
+
+window.addEventListener("pagehide", stopTrackingInBackground);
 
 document.addEventListener("click", (event) => {
     if (!dom.menuShell.contains(event.target)) menuController.close();
@@ -316,10 +315,7 @@ dom.addSharedToFavoritesButton?.addEventListener("click", () => {
 });
 
 map.on("load", () => {
-    terrainController.ensureAfterStyleLoad();
-    tracker.ensureOverlayAfterStyleLoad();
-    favoritesOverlay.ensureAfterStyleLoad();
-    routingController.ensureAfterStyleLoad();
+    restoreMapOverlays();
     favoritesOverlay.initToggleButton(dom.showFavoritesOnMapButton, dom.showFavoritesOnMapLabel);
     baseLayerController.updateLayerOptionState();
     refreshAttribution();

@@ -91,13 +91,34 @@ function addPocketBaseFields(target, favorite) {
     return target;
 }
 
-function createFavoriteRecord(favorite) {
-    return addPocketBaseFields(addElevationFields({
+function baseFavoriteFields(favorite) {
+    return {
         name: favorite.name,
         longitude: favorite.longitude,
         latitude: favorite.latitude,
+        createdAt: favorite.createdAt
+    };
+}
+
+function createFavoriteRecord(favorite) {
+    return addPocketBaseFields(addElevationFields({
+        ...baseFavoriteFields(favorite),
         createdAt: favorite.createdAt ?? Date.now()
     }, favorite), favorite);
+}
+
+// Resolves once the readwrite transaction commits; `work` queues requests on the store.
+async function writeFavorites(work) {
+    const database = await getFavoritesDb();
+    await new Promise((resolve, reject) => {
+        const transaction = database.transaction(favoriteStoreName, "readwrite");
+        const store = transaction.objectStore(favoriteStoreName);
+
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+
+        work(store);
+    });
 }
 
 export function isFavoritesStorageAvailable() {
@@ -119,77 +140,33 @@ export async function readFavorites() {
 }
 
 export async function getFavoritesForExport() {
-    return (await readFavorites()).map((favorite) => addElevationFields({
-        name: favorite.name,
-        longitude: favorite.longitude,
-        latitude: favorite.latitude,
-        createdAt: favorite.createdAt
-    }, favorite));
+    return (await readFavorites()).map((favorite) => addElevationFields(baseFavoriteFields(favorite), favorite));
 }
 
 export async function saveFavorite(favorite) {
-    const database = await getFavoritesDb();
-    await new Promise((resolve, reject) => {
-        const transaction = database.transaction(favoriteStoreName, "readwrite");
-        const store = transaction.objectStore(favoriteStoreName);
-
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-
-        store.add(createFavoriteRecord(favorite));
-    });
+    await writeFavorites((store) => store.add(createFavoriteRecord(favorite)));
 }
 
 export async function updateFavoritePocketBaseId(id, pocketBaseId) {
-    const database = await getFavoritesDb();
-    await new Promise((resolve, reject) => {
-        const transaction = database.transaction(favoriteStoreName, "readwrite");
-        const store = transaction.objectStore(favoriteStoreName);
+    await writeFavorites((store) => {
         const request = store.get(id);
-
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-
         request.onsuccess = () => {
-            if (!request.result) {
-                return;
+            if (request.result) {
+                store.put({ ...request.result, pocketBaseId });
             }
-
-            store.put({
-                ...request.result,
-                pocketBaseId
-            });
         };
     });
 }
 
 export async function replaceFavorites(favorites) {
-    const database = await getFavoritesDb();
-    await new Promise((resolve, reject) => {
-        const transaction = database.transaction(favoriteStoreName, "readwrite");
-        const store = transaction.objectStore(favoriteStoreName);
-
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-
+    await writeFavorites((store) => {
         store.clear();
-        favorites.forEach((favorite) => {
-            store.add(createFavoriteRecord(favorite));
-        });
+        favorites.forEach((favorite) => store.add(createFavoriteRecord(favorite)));
     });
 }
 
 export async function deleteFavoriteById(id) {
-    const database = await getFavoritesDb();
-    await new Promise((resolve, reject) => {
-        const transaction = database.transaction(favoriteStoreName, "readwrite");
-        const store = transaction.objectStore(favoriteStoreName);
-
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-
-        store.delete(id);
-    });
+    await writeFavorites((store) => store.delete(id));
 }
 
 export async function importFavorites(favorites) {
@@ -205,12 +182,7 @@ export async function importFavorites(favorites) {
         }
 
         queuedSignatures.add(signature);
-        uniqueFavorites.push(addPocketBaseFields(addElevationFields({
-            name: favorite.name,
-            longitude: favorite.longitude,
-            latitude: favorite.latitude,
-            createdAt: favorite.createdAt
-        }, favorite), favorite));
+        uniqueFavorites.push(addPocketBaseFields(addElevationFields(baseFavoriteFields(favorite), favorite), favorite));
     });
 
     if (uniqueFavorites.length === 0) {
@@ -220,17 +192,8 @@ export async function importFavorites(favorites) {
         };
     }
 
-    const database = await getFavoritesDb();
-    await new Promise((resolve, reject) => {
-        const transaction = database.transaction(favoriteStoreName, "readwrite");
-        const store = transaction.objectStore(favoriteStoreName);
-
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-
-        uniqueFavorites.forEach((favorite) => {
-            store.add(favorite);
-        });
+    await writeFavorites((store) => {
+        uniqueFavorites.forEach((favorite) => store.add(favorite));
     });
 
     return {

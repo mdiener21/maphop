@@ -5,6 +5,11 @@ const locationSourceId = "user-location";
 const locationAccuracyLayerId = "user-location-accuracy";
 const locationHeadingLayerId = "user-location-heading";
 const locationPointLayerId = "user-location-point";
+const earthRadiusMeters = 6371008.8;
+
+function toRadians(degrees) {
+    return degrees * Math.PI / 180;
+}
 
 function normalizeHeading(headingDegrees) {
     return (headingDegrees % 360 + 360) % 360;
@@ -13,9 +18,9 @@ function normalizeHeading(headingDegrees) {
 function bearingBetween(previousCoords, currentCoords) {
     const [previousLng, previousLat] = previousCoords;
     const [currentLng, currentLat] = currentCoords;
-    const previousLatRad = previousLat * Math.PI / 180;
-    const currentLatRad = currentLat * Math.PI / 180;
-    const deltaLngRad = (currentLng - previousLng) * Math.PI / 180;
+    const previousLatRad = toRadians(previousLat);
+    const currentLatRad = toRadians(currentLat);
+    const deltaLngRad = toRadians(currentLng - previousLng);
     const y = Math.sin(deltaLngRad) * Math.cos(currentLatRad);
     const x =
         Math.cos(previousLatRad) * Math.sin(currentLatRad) -
@@ -24,28 +29,26 @@ function bearingBetween(previousCoords, currentCoords) {
 }
 
 function distanceBetween(previousCoords, currentCoords) {
-    const earthRadius = 6371008.8;
     const [previousLng, previousLat] = previousCoords;
     const [currentLng, currentLat] = currentCoords;
-    const previousLatRad = previousLat * Math.PI / 180;
-    const currentLatRad = currentLat * Math.PI / 180;
-    const deltaLatRad = (currentLat - previousLat) * Math.PI / 180;
-    const deltaLngRad = (currentLng - previousLng) * Math.PI / 180;
+    const previousLatRad = toRadians(previousLat);
+    const currentLatRad = toRadians(currentLat);
+    const deltaLatRad = toRadians(currentLat - previousLat);
+    const deltaLngRad = toRadians(currentLng - previousLng);
 
     const a =
         Math.sin(deltaLatRad / 2) * Math.sin(deltaLatRad / 2) +
         Math.cos(previousLatRad) * Math.cos(currentLatRad) *
             Math.sin(deltaLngRad / 2) * Math.sin(deltaLngRad / 2);
-    return 2 * earthRadius * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return 2 * earthRadiusMeters * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 function destinationPoint(center, bearingDegrees, distanceMeters) {
-    const earthRadius = 6371008.8;
     const [lng, lat] = center;
-    const lngRad = lng * Math.PI / 180;
-    const latRad = lat * Math.PI / 180;
-    const bearingRad = bearingDegrees * Math.PI / 180;
-    const angularDistance = distanceMeters / earthRadius;
+    const lngRad = toRadians(lng);
+    const latRad = toRadians(lat);
+    const bearingRad = toRadians(bearingDegrees);
+    const angularDistance = distanceMeters / earthRadiusMeters;
 
     const destinationLatRad = Math.asin(
         Math.sin(latRad) * Math.cos(angularDistance) +
@@ -78,6 +81,11 @@ function createHeadingConeBands(center, headingDegrees, accuracyMeters) {
     const arcPoints = 18;
     const numBands = 6;
     const bands = [];
+    const arcPoint = (step, radius) => destinationPoint(
+        center,
+        headingDegrees - spreadDegrees + spreadDegrees * 2 * (step / arcPoints),
+        radius
+    );
 
     for (let band = 0; band < numBands; band++) {
         const innerRadius = (band / numBands) * coneLength;
@@ -88,22 +96,16 @@ function createHeadingConeBands(center, headingDegrees, accuracyMeters) {
             // Innermost band: fan from center point to first arc
             coordinates.push(center);
             for (let i = 0; i <= arcPoints; i++) {
-                const ratio = i / arcPoints;
-                const bearing = headingDegrees - spreadDegrees + spreadDegrees * 2 * ratio;
-                coordinates.push(destinationPoint(center, bearing, outerRadius));
+                coordinates.push(arcPoint(i, outerRadius));
             }
             coordinates.push(center);
         } else {
             // Ring sector: walk inner arc forward, outer arc backward, close
             for (let i = 0; i <= arcPoints; i++) {
-                const ratio = i / arcPoints;
-                const bearing = headingDegrees - spreadDegrees + spreadDegrees * 2 * ratio;
-                coordinates.push(destinationPoint(center, bearing, innerRadius));
+                coordinates.push(arcPoint(i, innerRadius));
             }
             for (let i = arcPoints; i >= 0; i--) {
-                const ratio = i / arcPoints;
-                const bearing = headingDegrees - spreadDegrees + spreadDegrees * 2 * ratio;
-                coordinates.push(destinationPoint(center, bearing, outerRadius));
+                coordinates.push(arcPoint(i, outerRadius));
             }
             coordinates.push(coordinates[0]);
         }
