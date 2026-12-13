@@ -6,7 +6,12 @@
 
 ### Changed
 
+- Settings import and export share the favorite store's elevation-field handling.
+
 ### Fixed
+
+- Switching base maps no longer stacks duplicate hover and click listeners on favorite pins.
+- Escape no longer cancels the favorite flow when no flow is open and the name dialog element is absent.
 
 ### Removed
 
