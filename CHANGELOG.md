@@ -4,16 +4,40 @@
 
 ### Added
 
-- The nearby places panel has Route from here and Route to here buttons that use the tapped spot as the routing start or destination.
-
 ### Changed
 
-- Internal simplification with no change in behavior: favorite storage shares one IndexedDB write helper, the location tracker shares its geometry helpers, the map bootstrap restores style overlays from one function, settings import/export reuses the store's elevation-field logic, and place search, routing drag and the favorites Escape handling drop duplicated code.
+- Settings import and export share the favorite store's elevation-field handling.
 
 ### Fixed
 
 - Switching base maps no longer stacks duplicate hover and click listeners on favorite pins.
 - Escape no longer cancels the favorite flow when no flow is open and the name dialog element is absent.
+
+### Removed
+
+## [2.0.28] - 2026-12-10
+
+### Added
+
+- The nearby places panel has Route from here and Route to here buttons that use the tapped spot as the routing start or destination.
+
+### Changed
+
+- Internal simplification with no change in behavior: favorite storage shares one IndexedDB write helper, the location tracker shares its geometry helpers, the map bootstrap restores style overlays from one function, and place search, routing drag and the favorites Escape handling drop duplicated code.
+
+### Fixed
+
+### Removed
+
+## [2.0.27] - 2026-12-10
+
+### Added
+
+- The nearby places panel has Route from here and Route to here buttons that use the tapped spot as the routing start or destination.
+
+### Changed
+
+### Fixed
 
 ### Removed
 
