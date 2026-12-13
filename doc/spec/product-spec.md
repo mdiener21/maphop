@@ -165,16 +165,16 @@ Opt-in via the **Location section** (accordion, default closed) in the control m
 | `user-location-heading` | Fill | 22° cone, 6-band blue gradient, direction of travel |
 | `user-location-point` | Circle | 10px bright green dot, white border |
 
-**Config:** high accuracy; max age 5,000 ms; timeout 15,000 ms; 48-point accuracy polygon; 22° heading cone; 15-minute idle auto-stop.
+**Config:** high accuracy; fresh fixes (maximum age 0 ms); timeout 15,000 ms; 48-point accuracy polygon; 22° heading cone; 15-minute idle auto-stop.
 
-- First fix auto-fits map to accuracy radius.
-- Enter **follow mode**: map pans to user on every GPS update (`easeTo` 500ms).
-- Manual drag while tracking → follow suspends, **Re-center button** appears (bottom-left); GPS continues but map doesn't auto-pan.
-- Tapping Re-center → flies to last GPS fix, resumes follow, hides button.
+- The first fix centers the map at zoom 18 or the current zoom if closer.
+- In **follow mode**, each GPS update pans to the new fix over 160 ms at the current zoom.
+- Moving the map manually suspends follow and reveals the **Re-center** button at the bottom-left. The location marker continues to update.
+- **Re-center** moves to the latest fix at zoom 18 or closer and resumes follow.
 - Heading cone appears only when moving (>0.7 m/s); derived from GPS `heading` or successive fixes (min 5 m).
 - Auto-stop after 15 minutes of inactivity (no pointer/touch/wheel/key events); toast notification.
 - Tracking stops and overlay hides on `visibilitychange` (hidden) or `pagehide`.
-- Errors: permission denied / unavailable / timeout each produce a specific toast message.
+- Permission denial stops tracking. Temporary unavailability and timeouts show a toast and keep the watch active for the next fix.
 
 ### 4.4 Map Attribution Widget
 
@@ -374,7 +374,7 @@ When a route is successfully calculated, the route details appear in a summary s
 
 **Layout (responsive, one DOM component `#routeSummary` in `index.html`):**
 - **Mobile (< 700px):** bottom sheet, full width, docked above the safe-area inset, with a drag handle. It has two states:
-  - *Collapsed (default):* one row about 64px tall showing profile icon, **distance**, **duration**, and an expand chevron. The map stays almost fully visible.
+  - *Collapsed (default):* one row about 64px tall showing the profile icon, **distance**, **duration**, **Reverse route** button and expand chevron. The map stays almost fully visible.
   - *Expanded:* adds ascent/descent, the walking round-trip estimate, the ordered point list (Start / Stop n / Destination) with leg details, and the actions. Expand or collapse it by tapping the handle or the row, or by swiping up or down.
 - **Desktop (≥ 700px):** a floating card at the bottom-left, 320px wide, always expanded, so it never overlaps the control menu on the right. On narrower desktop windows it shrinks to `min(320px, 100vw − 448px)` so it still clears the open 400px menu. The toggle and chevron are hidden, and clicking the header does not change the expand state.
 - **Map controls:** while the sheet is visible, the bottom-docked map controls (re-center, compass, location, attribution), the status toast and the PWA install banner move up by the sheet's live height (`--route-summary-height`), following it as it expands or collapses. On desktop only the re-center and compass buttons, which share the bottom-left corner with the card, are lifted.
@@ -394,12 +394,13 @@ When a route is successfully calculated, the route details appear in a summary s
 
 **Actions:**
 - **Fit route:** zooms the map to the route bounds with a 40px margin. On phones the bottom padding adds the sheet's current height; on desktop the card is at the side, so only the margin is used.
+- **Reverse route** swaps the start and destination, reverses intermediate stops, and recalculates with the selected profile. The button is in the summary header on phones and desktop. The Routing panel also offers it once both endpoints are set.
 - **Edit:** opens the control menu on the Routing section.
 - **Clear:** clears the route, using the same behaviour as the panel's "Clear route" button.
 - **Close (×):** hides the sheet but keeps the route on the map. Re-opening the Routing panel or recalculating the route shows the sheet again.
 
 **Lifecycle:**
-- Shown after each successful route calculation, and replaced on recalculation (profile change, point drag, reorder, add or remove stop).
+- Shown after each successful route calculation and replaced on recalculation (profile change, point drag, reorder, reverse, add or remove stop).
 - Hidden while a new route request is in flight, on route failure, on Clear, and when the routing panel is closed.
 - After the first successful route, the map fits to the route bounds automatically, once per new route.
 - Accessibility: `role="region"` with `aria-label="Route summary"`, `aria-live="polite"` on the primary figures, keyboard-operable buttons, and transitions disabled when `prefers-reduced-motion` is set.
@@ -454,7 +455,7 @@ Open URL → map loads (openfreemap default location)
 ### Flow 2: Location Tracking
 ```
 Menu → "Show My Location" ON → browser permission prompt
-  → GPS fix → map auto-zooms to accuracy → heading cone when moving
+  → GPS fix → map zooms to 18 or closer → heading cone when moving
   → 15 min idle → auto-stop + toast
   → OR toggle OFF → stops immediately
 ```
@@ -474,7 +475,7 @@ Pan to POI → menu → "Add Favorite"
 ```
 Tracking active + GPS fix → user drags map
   → Re-center button appears, follow suspends
-  → tap Re-center → flies to last GPS position (500ms) → follow resumes → button hides
+  → tap Re-center → centers on last GPS position at zoom 18 or closer → follow resumes → button hides
 ```
 
 ### Flow 5: 3D Terrain

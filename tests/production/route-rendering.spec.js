@@ -95,6 +95,18 @@ test('desktop hiking guide opens with the keyboard and restores focus', async ({
     await expect(help).toBeFocused();
 });
 
+test('desktop route reverses from the summary with the keyboard', async ({ page }) => {
+    const original = page.waitForRequest('**/openrouteservice/v2/directions/**');
+    await selectDesktopRoute(page);
+    const reverse = page.getByRole('region', { name: 'Route summary' }).getByRole('button', { name: 'Reverse route' });
+    const recalculation = page.waitForRequest('**/openrouteservice/v2/directions/**');
+    await reverse.focus();
+    await page.keyboard.press('Enter');
+    const { coordinates } = (await original).postDataJSON();
+    expect((await recalculation).postDataJSON().coordinates).toEqual(coordinates.reverse());
+    await expect(reverse).toBeFocused();
+});
+
 test.describe('mobile routing', () => {
     test.use({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
 
@@ -110,7 +122,16 @@ test.describe('mobile routing', () => {
         await editor.getByRole('button', { name: 'Select start on map' }).tap();
         await map.tap({ position: { x: 65, y: 310 } });
         await editor.getByRole('button', { name: 'Select destination on map' }).tap();
+        const original = page.waitForRequest('**/openrouteservice/v2/directions/**');
         await map.tap({ position: { x: 240, y: 330 } });
+        await expect(sheet).toBeVisible();
+        await expect(legs.first()).toBeHidden();
+
+        const reverse = sheet.getByRole('button', { name: 'Reverse route' });
+        const recalculation = page.waitForRequest('**/openrouteservice/v2/directions/**');
+        await reverse.tap();
+        const { coordinates } = (await original).postDataJSON();
+        expect((await recalculation).postDataJSON().coordinates).toEqual(coordinates.reverse());
         await expect(sheet).toBeVisible();
         await expect(legs.first()).toBeHidden();
 

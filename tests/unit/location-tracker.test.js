@@ -1,13 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-vi.mock('maplibre-gl', () => {
-    class LngLatBounds {
-        constructor() {}
-        extend() { return this; }
-    }
-    return { LngLatBounds };
-});
-
 import { LocationTracker } from '../../src/js/location-tracker.js';
 
 function makeMap() {
@@ -17,10 +9,16 @@ function makeMap() {
         addSource: vi.fn(),
         getLayer: vi.fn(() => null),
         addLayer: vi.fn(),
-        fitBounds: vi.fn(),
+        getZoom: vi.fn(() => 15),
+        jumpTo: vi.fn(),
         easeTo: vi.fn(),
         _source: source,
     };
+}
+
+function sendPosition(longitude, latitude) {
+    const [onPosition] = navigator.geolocation.watchPosition.mock.calls[0];
+    onPosition({ coords: { longitude, latitude, accuracy: 600 }, timestamp: Date.now() });
 }
 
 function makeCallbacks() {
@@ -68,6 +66,10 @@ describe('LocationTracker — start()', () => {
     it('calls navigator.geolocation.watchPosition', () => {
         new LocationTracker(makeMap(), makeCallbacks()).start();
         expect(navigator.geolocation.watchPosition).toHaveBeenCalledOnce();
+        expect(navigator.geolocation.watchPosition).toHaveBeenCalledWith(
+            expect.any(Function), expect.any(Function),
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+        );
     });
 
     it('reports unsupported when geolocation is absent', () => {
@@ -83,6 +85,35 @@ describe('LocationTracker — start()', () => {
         } finally {
             Object.defineProperty(global, 'navigator', { value: original, configurable: true });
         }
+    });
+});
+
+describe('LocationTracker — centering and following', () => {
+    it('zooms in on the first fix and follows movement without resetting zoom', () => {
+        const map = makeMap();
+        const tracker = new LocationTracker(map, makeCallbacks());
+        tracker.start();
+        sendPosition(14.268, 46.59026);
+        expect(map.jumpTo).toHaveBeenCalledWith({ center: [14.268, 46.59026], zoom: 18 });
+
+        sendPosition(14.2683, 46.5904);
+        expect(map.easeTo).toHaveBeenCalledWith({ center: [14.2683, 46.5904], duration: 160 });
+    });
+
+    it('updates the last position while follow is paused and re-centers at a close zoom', () => {
+        const map = makeMap();
+        const tracker = new LocationTracker(map, makeCallbacks());
+        tracker.start();
+        sendPosition(14.268, 46.59026);
+        tracker.following = false;
+        sendPosition(14.2683, 46.5904);
+        expect(map.easeTo).not.toHaveBeenCalled();
+
+        map.getZoom.mockReturnValue(19);
+        tracker.recenterOnLocation();
+        expect(map.jumpTo).toHaveBeenLastCalledWith({ center: [14.2683, 46.5904], zoom: 19 });
+        sendPosition(14.2686, 46.5906);
+        expect(map.easeTo).toHaveBeenLastCalledWith({ center: [14.2686, 46.5906], duration: 160 });
     });
 });
 
@@ -160,19 +191,26 @@ describe('LocationTracker — error handling', () => {
         const errorHandler = navigator.geolocation.watchPosition.mock.calls[0][1];
         errorHandler({ code: 2 });
         expect(cbs.onStatus).toHaveBeenCalledWith(
-            'Your position is currently unavailable. Move to an area with better GPS or network reception.'
+            'Location is temporarily unavailable. Waiting for a GPS fix.'
         );
+        expect(tracker.isActive).toBe(true);
     });
 
-    it('shows timeout message for error code 3', () => {
+    it('keeps following after a temporary timeout', () => {
         const cbs = makeCallbacks();
-        const tracker = new LocationTracker(makeMap(), cbs);
+        const map = makeMap();
+        const tracker = new LocationTracker(map, cbs);
         tracker.start();
+        sendPosition(14.268, 46.59026);
         const errorHandler = navigator.geolocation.watchPosition.mock.calls[0][1];
         errorHandler({ code: 3 });
         expect(cbs.onStatus).toHaveBeenCalledWith(
-            'The location request timed out. Try again when the device has a stronger signal.'
+            'Location is taking longer than expected. Still looking for a GPS fix.'
         );
+        expect(tracker.isActive).toBe(true);
+        expect(tracker.lastLngLat).toEqual([14.268, 46.59026]);
+        sendPosition(14.2683, 46.5904);
+        expect(map.easeTo).toHaveBeenLastCalledWith({ center: [14.2683, 46.5904], duration: 160 });
     });
 
     it('shows a generic message for unknown error codes', () => {

@@ -72,6 +72,13 @@ const tracker = new LocationTracker(map, {
     onTrackingStateChange: setTrackingState
 });
 
+function pauseLocationFollowing() {
+    if (tracker.isActive && tracker.following) {
+        tracker.following = false;
+        dom.reCenterButton.hidden = false;
+    }
+}
+
 const menuController = createMenuController({
     menuShell: dom.menuShell,
     layerMenuButton: dom.layerMenuButton,
@@ -111,8 +118,7 @@ const placeSearchController = createPlaceSearchController({
     onRoute: (type, coordinate) => routingController.setPoint(type, coordinate),
     onMenuClose: () => menuController.close(),
     onSelect: () => {
-        tracker.following = false;
-        if (tracker.isActive) dom.reCenterButton.hidden = false;
+        pauseLocationFollowing();
         searchPinVisible = true;
         refreshAttribution();
     },
@@ -257,11 +263,13 @@ map.on("rotate", () => {
     dom.compassNeedle.style.transform = `rotate(${-bearing}deg)`;
 });
 
-map.on("dragstart", () => {
-    if (tracker.isActive && tracker.lastLngLat && tracker.following) {
-        tracker.following = false;
-        dom.reCenterButton.hidden = false;
-    }
+map.on("movestart", (event) => {
+    if (event.originalEvent && tracker.lastLngLat) pauseLocationFollowing();
+});
+
+map.on("wheel", (event) => {
+    // A standalone wheel event can start a zoom without an originalEvent on movestart.
+    if (!event.defaultPrevented && tracker.lastLngLat) pauseLocationFollowing();
 });
 
 ["pointerdown", "touchstart", "wheel", "keydown"].forEach((eventName) => {

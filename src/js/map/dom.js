@@ -39,6 +39,7 @@ export function getMapPageDom() {
             profile: document.getElementById("routeProfile"),
             startField: document.getElementById("routeStartButton"),
             destinationField: document.getElementById("routeDestinationButton"),
+            reverseButton: document.getElementById("reverseRouteButton"),
             pointsList: document.getElementById("routePointsList"),
             distance: document.getElementById("routeDistance"),
             duration: document.getElementById("routeDuration"),
@@ -62,6 +63,7 @@ export function getMapPageDom() {
             points: document.getElementById("routeSummaryPoints"),
             fitButton: document.getElementById("routeSummaryFitButton"),
             editButton: document.getElementById("routeSummaryEditButton"),
+            reverseButton: document.getElementById("routeSummaryReverseButton"),
             clearButton: document.getElementById("routeSummaryClearButton")
         },
         favoriteSelectionOverlay: document.getElementById("favoriteSelectionOverlay"),

@@ -228,6 +228,7 @@
                                 </select>
                                 <button class="routing-point" id="routeStartButton" type="button">Select start on map</button>
                                 <button class="routing-point" id="routeDestinationButton" type="button">Select destination on map</button>
+                                <button class="routing-point" id="reverseRouteButton" type="button" hidden>Reverse route</button>
                                 <ol class="routing-points" id="routePointsList" hidden role="list" aria-label="Route point order"></ol>
                                 <p class="routing-result" id="routeDistance" hidden></p>
                                 <p class="routing-result" id="routeDuration" hidden></p>
@@ -372,6 +373,9 @@
                     <strong class="route-summary-distance" id="routeSummaryDistance"></strong>
                     <span class="route-summary-duration" id="routeSummaryDuration"></span>
                 </div>
+                <button class="route-summary-reverse" id="routeSummaryReverseButton" type="button" aria-label="Reverse route" title="Reverse route">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></svg>
+                </button>
                 <button class="route-summary-close" id="routeSummaryCloseButton" type="button" aria-label="Hide route summary">&#x2715;</button>
             </div>
             <div class="route-summary-details" id="routeSummaryDetails">

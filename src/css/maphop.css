@@ -1253,6 +1253,7 @@ body::before {
     display: flex;
     align-items: center;
     gap: 6px;
+    min-height: 44px;
     padding: 7px 12px 7px 10px;
     border-radius: 999px;
     border: 1px solid rgba(111, 242, 189, 0.45);
@@ -1357,8 +1358,7 @@ body::before {
     font-weight: 700;
 }
 
-.route-summary-close {
-    order: 2;
+:is(.route-summary-close, .route-summary-reverse) {
     flex-shrink: 0;
     width: 44px;
     height: 44px;
@@ -1371,8 +1371,17 @@ body::before {
     cursor: pointer;
 }
 
-.route-summary-close:hover,
-.route-summary-close:focus-visible {
+.route-summary-close {
+    order: 2;
+}
+
+.route-summary-reverse {
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+}
+
+:is(.route-summary-close, .route-summary-reverse):is(:hover, :focus-visible) {
     background: rgba(237, 244, 239, 0.08);
     color: var(--text);
 }

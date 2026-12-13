@@ -4,17 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoutingController } from "../../src/js/map/routing-controller.js";
 
 function makePanel() {
-    document.body.innerHTML = `<section hidden><button></button><button></button><button></button><button></button><select><option value="foot-hiking">Hiking</option><option value="cycling-mountain">Mountain bike</option><option value="foot-walking">Walking</option></select><button></button><button></button><div></div><p hidden></p><p hidden></p><p hidden></p><p></p></section>`;
-    const [closeButton, currentLocationButton, clearButton, addStopButton, startField, destinationField] = document.querySelectorAll("button");
+    document.body.innerHTML = `<section hidden><button></button><button></button><button></button><button></button><select><option value="foot-hiking">Hiking</option><option value="cycling-mountain">Mountain bike</option><option value="foot-walking">Walking</option></select><button></button><button></button><button hidden></button><div></div><p hidden></p><p hidden></p><p hidden></p><p></p></section>`;
+    const [closeButton, currentLocationButton, clearButton, addStopButton, startField, destinationField, reverseButton] = document.querySelectorAll("button");
     const [distance, duration, roundTrip, status] = document.querySelectorAll("p");
-    return { root: document.querySelector("section"), closeButton, currentLocationButton, clearButton, addStopButton, profile: document.querySelector("select"), startField, destinationField, pointsList: document.querySelector("div"), distance, duration, roundTrip, status };
+    return { root: document.querySelector("section"), closeButton, currentLocationButton, clearButton, addStopButton, profile: document.querySelector("select"), startField, destinationField, reverseButton, pointsList: document.querySelector("div"), distance, duration, roundTrip, status };
 }
 
 function makeSummary() {
     const app = document.createElement("div");
     app.innerHTML = `<section hidden>
         <button type="button" class="toggle" aria-expanded="false"></button>
-        <div class="header"><span class="profile"></span><strong></strong><span class="duration"></span><button type="button" class="close">×</button></div>
+        <div class="header"><span class="profile"></span><strong></strong><span class="duration"></span><button type="button" class="reverse">Reverse route</button><button type="button" class="close">×</button></div>
         <p hidden></p><p class="round-trip" hidden></p>
         <ol></ol>
         <div><button type="button" class="fit">Fit route</button><button type="button" class="edit">Edit</button><button type="button" class="clear">Clear</button></div>
@@ -26,7 +26,7 @@ function makeSummary() {
     return {
         root, profile: find(".profile"), distance: find("strong"), duration: find(".duration"), elevation: find("p"), roundTrip: find(".round-trip"),
         closeButton: find(".close"), toggle: find(".toggle"), header: find(".header"), points: find("ol"),
-        fitButton: find(".fit"), editButton: find(".edit"), clearButton: find(".clear")
+        fitButton: find(".fit"), editButton: find(".edit"), reverseButton: find(".reverse"), clearButton: find(".clear")
     };
 }
 
@@ -127,6 +127,35 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("routing controller", () => {
     beforeEach(() => { document.body.replaceChildren(); vi.restoreAllMocks(); vi.unstubAllGlobals(); delete window.matchMedia; });
+
+    it("reverses all points from the summary or editor and ignores the superseded result", async () => {
+        const reversed = deferred();
+        const request = vi.fn().mockResolvedValue(routeResponse(1200, 540));
+        vi.stubGlobal("fetch", request);
+        const { map, panel, summary } = startRouting();
+        for (const [lng, lat] of [[5, 6], [7, 8]]) {
+            panel.addStopButton.click();
+            map.handlers.click({ lngLat: { lng, lat } });
+        }
+        await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
+
+        request.mockImplementationOnce(() => reversed.promise);
+        summary.reverseButton.click();
+        const options = request.mock.calls.at(-1)[1];
+        expect(JSON.parse(options.body).coordinates).toEqual([[3, 4], [7, 8], [5, 6], [1, 2]]);
+        expect(summary.root.hidden).toBe(true);
+        expect(panel.reverseButton.hidden).toBe(false);
+
+        panel.reverseButton.click();
+        expect(options.signal.aborted).toBe(true);
+        expect(JSON.parse(request.mock.calls.at(-1)[1].body).coordinates).toEqual([[1, 2], [5, 6], [7, 8], [3, 4]]);
+        reversed.resolve(routeResponse(3100, 900));
+        await settle();
+        expect(summary.distance.textContent).toBe("1.2 km");
+
+        panel.clearButton.click();
+        expect(panel.reverseButton.hidden).toBe(true);
+    });
 
     it("adds a faster downhill return to the outbound hiking time", async () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue(routeResponse(8000, 3600, { ascent: 900, descent: 0 })));

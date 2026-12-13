@@ -4,9 +4,18 @@
 
 ### Added
 
+- Reverse a route from the map summary or the Routing panel. The start and destination swap, stops run in reverse order, and the route recalculates.
+- The nearby places panel has Route from here and Route to here buttons that use the tapped spot as the routing start or destination.
+
 ### Changed
 
+- GPS centering opens at zoom 18 or closer. The map follows new fixes with a shorter animation and keeps tracking through temporary signal loss.
+- Internal simplification with no change in behavior: favorite storage shares one IndexedDB write helper, the location tracker shares its geometry helpers, the map bootstrap restores style overlays from one function, settings import/export reuses the store's elevation-field logic, and place search, routing drag and the favorites Escape handling drop duplicated code.
+
 ### Fixed
+
+- Switching base maps no longer stacks duplicate hover and click listeners on favorite pins.
+- Escape no longer cancels the favorite flow when no flow is open and the name dialog element is absent.
 
 ### Removed
 
