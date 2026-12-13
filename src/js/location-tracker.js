@@ -1,6 +1,6 @@
-import * as maplibregl from "maplibre-gl";
-
 const trackingIdleTimeoutMs = 15 * 60 * 1000;
+const locationZoom = 18;
+const followDurationMs = 160;
 const locationSourceId = "user-location";
 const locationAccuracyLayerId = "user-location-accuracy";
 const locationHeadingLayerId = "user-location-heading";
@@ -127,7 +127,6 @@ export class LocationTracker {
         this._onTrackingStateChange = onTrackingStateChange;
 
         this._watchId = null;
-        this._hasCenteredOnPosition = false;
         this._following = true;
         this._lastLngLat = null;
         this._lastElevationFix = null;
@@ -157,32 +156,40 @@ export class LocationTracker {
     }
 
     recenterOnLocation() {
-        if (!this._lastLngLat) {
-            return;
-        }
-        this._map.easeTo({ center: this._lastLngLat, duration: 500 });
         this._following = true;
+        if (this._lastLngLat) {
+            this._map.jumpTo({
+                center: this._lastLngLat,
+                zoom: Math.max(locationZoom, this._map.getZoom())
+            });
+        }
     }
 
     start() {
+        if (this.isActive) return;
         if (!("geolocation" in navigator)) {
             this._onStatus("This browser does not support geolocation.");
             return;
         }
 
-        this._hasCenteredOnPosition = false;
         this._following = true;
         this._lastLngLat = null;
         this._lastElevationFix = null;
+        this._previousFix = null;
         this._onTrackingStateChange(true);
         this._onStatus("Requesting your current position...");
         this._scheduleIdleTimeout();
 
-        this._watchId = navigator.geolocation.watchPosition(
-            (position) => this._handlePosition(position),
-            (error) => this._handleError(error),
-            { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+        const watchId = navigator.geolocation.watchPosition(
+            (position) => {
+                if (this._watchId === watchId) this._handlePosition(position);
+            },
+            (error) => {
+                if (this._watchId === watchId) this._handleError(error);
+            },
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
         );
+        this._watchId = watchId;
     }
 
     stop(message) {
@@ -202,6 +209,7 @@ export class LocationTracker {
     clearLocation() {
         this._currentFeatureCollection = createEmptyLocationFeatureCollection();
         this._previousFix = null;
+        this._lastLngLat = null;
         this._lastElevationFix = null;
         this._syncOverlay();
     }
@@ -306,6 +314,7 @@ export class LocationTracker {
 
     _handlePosition(position) {
         const lngLat = [position.coords.longitude, position.coords.latitude];
+        const firstFix = this._lastLngLat === null;
         const accuracy = Math.max(position.coords.accuracy || 0, 8);
         const reportedHeading = Number.isFinite(position.coords.heading)
             ? normalizeHeading(position.coords.heading)
@@ -350,37 +359,26 @@ export class LocationTracker {
             altitudeAccuracy: position.coords.altitudeAccuracy
         };
 
-        if (!this._hasCenteredOnPosition) {
-            const bounds = accuracyPolygon.reduce((lngLatBounds, coordinate) => {
-                return lngLatBounds.extend(coordinate);
-            }, new maplibregl.LngLatBounds(accuracyPolygon[0], accuracyPolygon[0]));
-
-            this._map.fitBounds(bounds, {
-                padding: { top: 90, right: 24, bottom: 90, left: 24 },
-                duration: 700,
-                maxZoom: 17
-            });
-
-            this._hasCenteredOnPosition = true;
-            this._following = true;
-            this._onStatus("Location shown on map.");
-        } else if (this._following) {
-            this._map.easeTo({ center: lngLat, duration: 500 });
+        if (this._following) {
+            if (firstFix) this.recenterOnLocation();
+            else this._map.easeTo({ center: lngLat, duration: followDurationMs });
         }
-
+        if (firstFix) this._onStatus("Location shown on map.");
         this._previousFix = { lngLat, timestamp: position.timestamp };
     }
 
     _handleError(error) {
+        if (error.code === 2 || error.code === 3) {
+            this._onStatus(error.code === 2
+                ? "Location is temporarily unavailable. Waiting for a GPS fix."
+                : "Location is taking longer than expected. Still looking for a GPS fix.");
+            return;
+        }
+
         this.clearLocation();
-
-        const messageByCode = {
-            1: "Location access was denied. Enable permission in your browser settings and try again.",
-            2: "Your position is currently unavailable. Move to an area with better GPS or network reception.",
-            3: "The location request timed out. Try again when the device has a stronger signal."
-        };
-
-        this.stop(messageByCode[error.code] || "Unable to determine your location.");
+        this.stop(error.code === 1
+            ? "Location access was denied. Enable permission in your browser settings and try again."
+            : "Unable to determine your location.");
     }
 
     ensureOverlayAfterStyleLoad() {

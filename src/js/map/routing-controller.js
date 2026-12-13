@@ -137,7 +137,13 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
     let draggedPointIndex = null;
     // Without sheet elements (e.g. other pages/tests) the sheet is a no-op.
     const sheet = summary
-        ? createRouteSummarySheet({ summary, onFit: fitRoute, onEdit: () => onMenuOpen?.(), onClear: clear })
+        ? createRouteSummarySheet({
+            summary,
+            onFit: fitRoute,
+            onEdit: () => onMenuOpen?.(),
+            onReverse: () => reverseRoute({ fromSummary: true }),
+            onClear: clear
+        })
         : { bottomInset: () => 0, destroy() {}, hide() {}, show() {} };
 
     function coordinates() {
@@ -166,6 +172,7 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
     function syncFields() {
         panel.startField.textContent = start ? "Change start on map" : "Select start on map";
         panel.destinationField.textContent = destination ? "Change destination on map" : "Select destination on map";
+        panel.reverseButton.hidden = !start || !destination;
         renderPointsList();
         panel.addStopButton.hidden = !start || !destination;
         panel.distance.hidden = !route.features.length;
@@ -188,6 +195,17 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
         points.splice(toIndex, 0, point);
         setRoutePoints(points);
         refreshRoute();
+    }
+
+    async function reverseRoute({ fromSummary = false } = {}) {
+        if (!active || !start || !destination) return;
+        const restoreFocus = fromSummary && document.activeElement === summary.reverseButton;
+        selection = null;
+        setRoutePoints(coordinates().reverse());
+        const recalculated = await refreshRoute({ fromSummary });
+        if (recalculated && restoreFocus && document.activeElement === document.body) {
+            summary.reverseButton.focus();
+        }
     }
 
     function renderPointsList() {
@@ -368,11 +386,15 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
         syncFields();
     }
 
-    async function requestRoute() {
+    async function requestRoute({ fromSummary = false } = {}) {
         resetRoute();
         if (!active || !start || !destination || !apiKey) return;
+        const reportStatus = (message) => {
+            panel.status.textContent = message;
+            if (fromSummary) onStatus(message);
+        };
         if (!navigator.onLine) {
-            panel.status.textContent = "Routing needs an internet connection.";
+            reportStatus("Routing needs an internet connection.");
             return;
         }
         const controller = new AbortController();
@@ -380,7 +402,7 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
         const profile = panel.profile.value;
         requestController = controller;
         const isCurrent = () => active && requestController === controller;
-        panel.status.textContent = "Finding route…";
+        reportStatus(fromSummary ? "Reversing route…" : "Finding route…");
         try {
             const response = await fetch(`https://api.heigit.org/openrouteservice/v2/directions/${profile}/geojson`, {
                 method: "POST",
@@ -402,19 +424,21 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
             showSummary({ collapsed: true });
             // Only a freshly calculated route fits; style-reload re-renders go through syncRoute().
             fitRoute();
+            if (fromSummary) onStatus("Route reversed.");
+            return true;
         } catch (error) {
             if (isCurrent() && error.name !== "AbortError") {
                 sheet.hide();
-                panel.status.textContent = "Could not calculate a route. Please try again.";
+                reportStatus("Could not calculate a route. Please try again.");
             }
         } finally {
             if (isCurrent()) requestController = null;
         }
     }
 
-    function refreshRoute() {
+    function refreshRoute(options) {
         syncMarkers();
-        requestRoute();
+        return requestRoute(options);
     }
 
     function beginSelection(type) {
@@ -516,9 +540,10 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
     }
 
     map.on("click", onMapClick);
-    panel.profile.addEventListener("change", requestRoute);
+    panel.profile.addEventListener("change", () => requestRoute());
     panel.startField.addEventListener("click", () => beginSelection("start"));
     panel.destinationField.addEventListener("click", () => beginSelection("destination"));
+    panel.reverseButton.addEventListener("click", () => reverseRoute());
     panel.addStopButton.addEventListener("click", () => beginSelection("stop"));
     panel.currentLocationButton.addEventListener("click", useCurrentLocation);
     panel.clearButton.addEventListener("click", clear);

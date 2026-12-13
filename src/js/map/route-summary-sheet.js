@@ -2,7 +2,7 @@ import { renderRouteDuration } from "./hiking-time-guide.js";
 
 // Route Summary Sheet (#routeSummary): renders a calculated route, handles
 // show/hide/dismiss, expand/collapse by tap or swipe (phones only), the point
-// list, the Fit route / Edit / Clear actions, and publishes its live height.
+// list, route actions, and publishes its live height.
 // Route state, ORS requests and the duration choice stay in routing-controller.
 
 const swipeThresholdPx = 30;
@@ -36,12 +36,13 @@ function createPointItem({ type, label, leg }) {
 /**
  * @param {object} options
  * @param {object} options.summary  Required sheet elements: root, profile, distance, duration,
- *   elevation, roundTrip, closeButton, toggle, header, points, fitButton, editButton, clearButton.
+ *   elevation, roundTrip, closeButton, toggle, header, points, fitButton, editButton, reverseButton, clearButton.
  * @param {() => void} [options.onFit]
  * @param {() => void} [options.onEdit]
+ * @param {() => void} [options.onReverse]
  * @param {() => void} [options.onClear]
  */
-export function createRouteSummarySheet({ summary, onFit = () => {}, onEdit = () => {}, onClear = () => {} }) {
+export function createRouteSummarySheet({ summary, onFit = () => {}, onEdit = () => {}, onReverse = () => {}, onClear = () => {} }) {
     const isDesktop = createDesktopCheck();
     let swipeStartY = null;
     let lastSwipeAt = 0;
@@ -135,6 +136,7 @@ export function createRouteSummarySheet({ summary, onFit = () => {}, onEdit = ()
     summary.closeButton.addEventListener("click", hide);
     summary.fitButton.addEventListener("click", () => onFit());
     summary.editButton.addEventListener("click", () => onEdit());
+    summary.reverseButton.addEventListener("click", () => onReverse());
     summary.clearButton.addEventListener("click", () => onClear());
     [summary.toggle, summary.header].forEach((element) => {
         element.addEventListener("click", toggleExpanded);
