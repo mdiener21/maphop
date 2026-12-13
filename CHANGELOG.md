@@ -6,6 +6,16 @@
 
 ### Changed
 
+### Fixed
+
+### Removed
+
+## [2.0.29] - 2026-12-13
+
+### Added
+
+### Changed
+
 - Settings import and export share the favorite store's elevation-field handling.
 
 ### Fixed
