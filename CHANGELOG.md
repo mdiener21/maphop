@@ -4,6 +4,16 @@
 
 ### Added
 
+### Changed
+
+### Fixed
+
+### Removed
+
+## [2.0.30] - 2026-12-13
+
+### Added
+
 - Reverse a route from the map summary or the Routing panel. The start and destination swap, stops run in reverse order, and the route recalculates.
 - The nearby places panel has Route from here and Route to here buttons that use the tapped spot as the routing start or destination.
 
