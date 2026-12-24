@@ -4,6 +4,16 @@
 
 ### Added
 
+### Changed
+
+### Fixed
+
+### Removed
+
+## [2.0.31] - 2026-12-24
+
+### Added
+
 - Four base maps work without an API key. Choose MtbMap, USGS Topo (US only), SWISSIMAGE (Switzerland) or BKG TopPlusOpen (Germany).
 
 ### Changed
