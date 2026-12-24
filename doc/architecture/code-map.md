@@ -17,6 +17,7 @@ This file is the low-context index for the codebase. Use it to find the right mo
 |--------------------------|------------|
 | Base map providers, labels, or attribution metadata | `src/js/map/base-map-registry.js` |
 | Base map switching, rollback, or style-load timeout behavior | `src/js/map/base-layer-controller.js` |
+| Base map gallery preview artwork | `src/images/base-map-previews.svg` |
 | Terrain and hillshade lifecycle | `src/js/map/terrain-controller.js` |
 | Attribution widget rendering or open/close state | `src/js/map/attribution-controller.js` |
 | Menu open state or expandable sections | `src/js/map/menu-controller.js` |
@@ -67,7 +68,8 @@ This file is the low-context index for the codebase. Use it to find the right mo
 | Basic browser flows | `tests/e2e/app.spec.js` |
 | Favorite add / reload / delete flow | `tests/e2e/favorites.spec.js` |
 | Shared location link receiver | `tests/e2e/shared-location.spec.js` |
-| Base map default, persistence and style-failure revert | `tests/e2e/base-map.spec.js` |
+| Base map default, persistence, gallery and style-failure revert | `tests/e2e/base-map.spec.js` |
+| Base map previews in the production build | `tests/production/base-map.spec.js` |
 | Settings export / import round trip and import errors | `tests/e2e/settings-transfer.spec.js` |
 | E2E third-party network stubs and IndexedDB helpers | `tests/e2e/support/network.js` |
 

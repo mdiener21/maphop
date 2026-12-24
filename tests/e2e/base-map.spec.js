@@ -97,3 +97,54 @@ test('switches between keyless providers with the correct tiles and credits', as
         await expect(page.locator('#mapsSectionToggle')).toContainText(name);
     }
 });
+
+test('the preview gallery fits the available space and browsing stays local', async ({ page }) => {
+    test.setTimeout(60000);
+    await stubThirdPartyNetwork(page);
+    const inactiveRequests = [];
+    page.on('request', request => {
+        const url = new URL(request.url());
+        if (url.protocol === 'https:' && !['tiles.openfreemap.org', 'tiles.mapterhorn.com', 'analytics.gomogi.com'].includes(url.hostname)) {
+            inactiveRequests.push(url.hostname);
+        }
+    });
+    await page.goto('/');
+    await openMenuSection(page, 'Map style');
+    const gallery = page.getByRole('radiogroup', { name: 'Base maps' });
+    const options = gallery.getByRole('radio');
+    const count = await options.count();
+    expect([11, 13]).toContain(count);
+    await expect(gallery.getByRole('radio', { checked: true })).toHaveCount(1);
+    await expect(options.locator('svg[aria-hidden="true"]')).toHaveCount(count);
+    await expect.poll(() => options.locator('svg use').evaluateAll(nodes =>
+        nodes.filter(node => node.getBBox().width > 0).length
+    )).toBe(count);
+    for (const [width, height, columns] of [[320, 568, 1], [390, 844, 2], [700, 768, 1], [1280, 720, 2]]) {
+        await page.setViewportSize({ width, height });
+        await expect.poll(() => gallery.evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length)).toBe(columns);
+        expect(await options.evaluateAll(nodes => nodes.every(node =>
+            node.offsetWidth >= 48 && node.offsetHeight >= 48 && node.scrollWidth <= node.clientWidth
+        ))).toBe(true);
+        await options.last().focus();
+        await options.last().hover();
+        await expect(options.last()).toBeInViewport();
+        await expect(page.locator('#menuBackButton')).toBeInViewport();
+        await expect(page.locator('#menuCloseButton')).toBeInViewport();
+    }
+    expect(inactiveRequests).toEqual([]);
+    expect(await storedBaseLayer(page)).toBeNull();
+});
+
+test.describe('phone gallery', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test('a map can be selected by touch when the illustrations are unavailable', async ({ page }) => {
+        await stubThirdPartyNetwork(page);
+        await page.route('**/base-map-previews*.svg*', route => route.abort());
+        await page.goto('/');
+        await openMenuSection(page, 'Map style');
+        await page.getByRole('radio', { name: 'USGS Topo · US only' }).tap();
+        await expect(page.locator('#attributionText')).toHaveText('USGS The National Map');
+        expect(await storedBaseLayer(page)).toBe('usgs-topo');
+    });
+});

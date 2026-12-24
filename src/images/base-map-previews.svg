@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- One invented valley at the same scale in each style. -->
+  <defs>
+    <path id="ground" d="M0 0h200v88H0z"/>
+    <path id="wood" d="M-5 20L13 14 26 20 38 16 32 6 54-3H-5ZM123-2l5 15 15 4 3 12 11 5-10 15-12 5 1 7-14 3-6 13 14 15h74V-3ZM-3 72l15 5 20-7 11 20H-3Z"/>
+    <path id="field" d="M-1 24l16-6 7 11-22 8Zm36-20 23-8 9 10-25 9Zm50 14 14-7 8 17-11 3Zm12 44 14-9 13 9-12 12-10-2ZM44 73l27-7 5 21-27 4Z"/>
+    <path id="town" d="M-2 44l48-21 23 1 7 14 3 16-37 18-21-9-23 4Z"/>
+    <path id="river" fill="none" d="M72-6C61 16 100 19 89 39S72 58 92 70Q107 78 99 97"/>
+    <path id="brook" fill="none" d="M89 69q18 14 30 10t20-11q7-3 18 2t20-16q2-9 25-11"/>
+    <path id="road" fill="none" d="M-6 60L36 45Q40 44 45 45L63 50Q70 52 76 50L120 33C140 25 139 7 159 14S182 29 209 13"/>
+    <path id="lanes" fill="none" d="M9-4L38 44 53 89M-3 42L47 24 61 24 74 50 89 89M3 52L67 30M19 36L31 66M51 25L59 41 45 45M-5 74L72 51M15 92L41 69 80 59M58 91L55 67M109 37L119 55 131 68 158 89M37 45L31 23 61 13 83 11M131-3L130 22M74 50L57 53 63 65"/>
+    <path id="buildings" d="M3 47h9v3H3zM14 47h5v3h-5zM21 45h4v5h-4zM30 46h3v4h-3zM36 46h7v4h-7zM48 47h9v3h-9zM54 52h5v4h-5zM10 55h6v4h-6zM18 56h5v3h-5zM34 54h9v4h-9zM37 64h7v4h-7zM16 63h10v4H16zM30 65h5v3h-5zM48 69h6v4h-6zM53 73h7v4h-7zM63 68h8v3h-8zM67 54h4v7h-4zM60 45h6v4h-6zM29 36h5v3h-5zM38 40h8v3h-8zM58 39h6v4h-6z" transform="rotate(-19 37 44)"/>
+    <path id="climb" fill="none" stroke-linejoin="round" stroke-linecap="round" d="M118 34Q129 38 142 30T163 29L151 38 179 32 160 45 181 40 170 50 194 43 183 54Q190 53 205 66"/>
+    <path id="trail" fill="none" d="M43 90L38 74 50 58 78 49 103 40 112 22 107 14 115-2M118 34L129 47 145 53 149 64 165 61 178 72 179 92"/>
+    <path id="contour" fill="none" d="M116-7C120 14 109 20 127 31S124 49 117 62 114 81 129 97M122-7C126 8 115 18 134 30S131 49 124 63 124 83 138 96M129-7C129 8 123 15 141 26S143 51 135 61 131 75 153 94M136-7C135 7 130 14 150 23S153 51 145 61 144 81 165 93M142-7C140 4 144 14 161 20S168 48 159 60 162 82 176 95M150-7C148 6 155 12 173 18S182 43 172 62 177 76 186 96M155-7C155 3 163 11 179 13S193 39 186 52 174 72 197 94M164-7C161 12 204 0 202 28S179 63 208 87M179-7Q174 0 209 5M194 64Q195 55 205 49M137 94Q104 68 114 48M115-6Q113 9 105 13M3 95Q37 81 41 90M-2 89Q24 77 30 80T43 83M-3 80Q22 75 29 73M-2 11Q28 21 41-4M-2 3Q19 13 32-5"/>
+    <path id="ridge" fill="none" d="M140-3Q135 16 159 22T155 60Q142 75 171 95M169-4C166 12 207 2 196 35S176 62 201 94"/>
+    <pattern id="trees" width="13" height="11" patternUnits="userSpaceOnUse">
+      <path d="M1 7l2-4 2 4ZM8 10l2-4 2 4Z" fill="#326749" opacity=".44"/>
+    </pattern>
+    <pattern id="canopy" width="11" height="13" patternUnits="userSpaceOnUse">
+      <path d="M1 3l2-2 2 2L4 5H1ZM6 10l3-3 2 2-1 3H7Z" fill="#adbb65" opacity=".35"/>
+      <path d="M1 8l2-2 3 3-3 3ZM8 0l3 2-2 3-2-2Z" fill="#142e24" opacity=".45"/>
+    </pattern>
+    <linearGradient id="relief" x1="0" x2="1" y1="0" y2=".45">
+      <stop stop-color="#f6f0bd"/><stop offset=".4" stop-color="#7b9877"/>
+      <stop offset=".74" stop-color="#fff5c3"/><stop offset="1" stop-color="#4a725e"/>
+    </linearGradient>
+    <pattern id="survey" width="41" height="41" patternUnits="userSpaceOnUse">
+      <path d="M41 0H0V41" stroke="#b86061" stroke-width="1.6" fill="none"/>
+    </pattern>
+    <g id="streets">
+      <use href="#town" fill="#e1dfdb"/>
+      <use href="#buildings" fill="#b9b5b1"/>
+      <use href="#lanes" stroke="#fff" stroke-width="2.6"/>
+    </g>
+    <g id="water">
+      <use href="#river" stroke="#82c7e4" stroke-width="8"/>
+      <use href="#brook" stroke="#82c7e4" stroke-width="1.7"/>
+    </g>
+    <g id="hills">
+      <use href="#wood" fill="#a5ce8e"/>
+      <use href="#wood" fill="url(#relief)" opacity=".55"/>
+      <use href="#contour" stroke="#996d4b" stroke-width=".75" opacity=".8"/>
+      <use href="#ridge" stroke="#8e6443" stroke-width="1.3"/>
+    </g>
+    <g id="bike-path" fill="none">
+      <path d="M-4 42L31 29 39 44 63 51Q69 53 76 50L110 37 119 55 131 68 158 89"/>
+      <path d="M40 43L54 89M119 55L146 52 162 58 182 37 207 37"/>
+    </g>
+    <g id="aerial">
+      <path d="M0 23L54 0H0ZM75 5l27-5 5 19-16 7ZM5 86l43-22 33 26H5ZM118 30L153 0H90Z" fill="#826e4b"/>
+      <path d="M0 18l24-14 8 16-32 12ZM91 1l14 37 12-7-8-30ZM46 86l15-3-3-10-15 6Z" fill="#e3c17b" opacity=".64"/>
+      <use href="#field" fill="#a8ad62"/>
+      <use href="#town" fill="#736959"/>
+      <use href="#wood" fill="#234533"/>
+      <use href="#wood" fill="url(#canopy)"/>
+      <use href="#wood" fill="url(#relief)" opacity=".18"/>
+      <use href="#river" stroke="#244f51" stroke-width="11"/>
+      <use href="#brook" stroke="#375955" stroke-width="2"/>
+      <use href="#buildings" fill="#322f26" transform="translate(2 2)"/>
+      <use href="#buildings" fill="#c69d80"/>
+      <use href="#lanes" stroke="#dbcdc0" stroke-width="1.4"/>
+      <use href="#road" stroke="#45463e" stroke-width="4"/>
+      <use href="#road" stroke="#e0d1b3" stroke-width="2.5"/>
+    </g>
+  </defs>
+
+  <symbol id="openfreemap" viewBox="0 0 200 88">
+    <use href="#ground" fill="#f3efe9"/>
+    <use href="#field" fill="#c7e5b3"/>
+    <use href="#wood" fill="#9dd8ac"/>
+    <use href="#streets"/>
+    <use href="#water"/>
+    <use href="#trail" stroke="#a29689" stroke-dasharray="3 2"/>
+    <use href="#road" stroke="#e6bc8a" stroke-width="7"/>
+    <use href="#road" stroke="#fffef5" stroke-width="5"/>
+  </symbol>
+  <symbol id="osm" viewBox="0 0 200 88">
+    <use href="#ground" fill="#f1efe9"/>
+    <use href="#field" fill="#d2e8b3"/>
+    <use href="#wood" fill="#a9d8a1"/>
+    <use href="#wood" fill="url(#trees)"/>
+    <use href="#streets"/>
+    <use href="#water"/>
+    <use href="#climb" stroke="#ba8465" stroke-dasharray="3 2"/>
+    <use href="#road" stroke="#d5825a" stroke-width="6.8"/>
+    <use href="#road" stroke="#ffca86" stroke-width="5"/>
+  </symbol>
+  <symbol id="opentopo" viewBox="0 0 200 88">
+    <use href="#ground" fill="#fcf1d9"/>
+    <use href="#hills"/>
+    <use href="#contour" transform="translate(4 0)" stroke="#ae784e" stroke-width=".6"/>
+    <use href="#water"/>
+    <use href="#lanes" stroke="#897971" stroke-width="1.4"/>
+    <use href="#buildings" fill="#666362"/>
+    <use href="#climb" stroke="#554435" stroke-dasharray="3 1"/>
+    <use href="#road" stroke="#8a4637" stroke-width="4.3"/>
+    <use href="#road" stroke="#ffcb57" stroke-width="2.4"/>
+  </symbol>
+  <symbol id="bergfex" viewBox="0 0 200 88">
+    <use href="#ground" fill="#ebe8c2"/>
+    <use href="#hills"/>
+    <use href="#wood" fill="url(#trees)"/>
+    <use href="#streets"/>
+    <use href="#water"/>
+    <use href="#road" stroke="#fff9dc" stroke-width="4"/>
+    <use href="#climb" stroke="white" stroke-width="3.5"/>
+    <use href="#climb" stroke="#c54535" stroke-width="2.4" stroke-dasharray="6 2"/>
+    <use href="#trail" stroke="#a54236" stroke-width="1.5" stroke-dasharray="4 2"/>
+  </symbol>
+  <symbol id="outdoors" viewBox="0 0 200 88">
+    <use href="#ground" fill="#eee7ce"/>
+    <use href="#wood" fill="#78a987"/>
+    <use href="#wood" fill="url(#relief)" opacity=".65"/>
+    <use href="#field" fill="#bbc98d"/>
+    <use href="#streets"/>
+    <use href="#water"/>
+    <use href="#contour" stroke="#785635" opacity=".45"/>
+    <use href="#road" stroke="#fff" stroke-width="4.5"/>
+    <use href="#climb" stroke="#805637" stroke-dasharray="3 2"/>
+    <use href="#trail" stroke="#fff7d1" stroke-width="5"/>
+    <use href="#trail" stroke="#cf5d1f" stroke-width="3"/>
+  </symbol>
+  <symbol id="transport" viewBox="0 0 200 88">
+    <use href="#ground" fill="#efe9e8"/>
+    <use href="#wood" fill="#c3dac3"/>
+    <use href="#streets"/>
+    <use href="#water"/>
+    <use href="#bike-path" stroke="#258a9c" stroke-width="3"/>
+    <use href="#road" stroke="white" stroke-width="7"/>
+    <use href="#road" stroke="#ad305b" stroke-width="4"/>
+    <g fill="#fff" stroke="#872947" stroke-width="2">
+      <circle cx="12" cy="54" r="4"/><circle cx="39" cy="45" r="5"/>
+      <circle cx="67" cy="51" r="4"/><circle cx="113" cy="36" r="4"/>
+      <circle cx="147" cy="13" r="4"/><circle cx="181" cy="20" r="4"/>
+    </g>
+  </symbol>
+  <symbol id="cyclosm" viewBox="0 0 200 88">
+    <use href="#ground" fill="#f5f2e7"/>
+    <use href="#wood" fill="#b8dba9"/>
+    <use href="#streets"/>
+    <use href="#water"/>
+    <use href="#road" stroke="#bcb8b4" stroke-width="5"/>
+    <use href="#road" stroke="white" stroke-width="3"/>
+    <use href="#climb" stroke="#5b69cc" stroke-width="2" stroke-dasharray="2 2"/>
+    <use href="#bike-path" stroke="white" stroke-width="6"/>
+    <use href="#bike-path" stroke="#244cc6" stroke-width="3.6"/>
+  </symbol>
+  <symbol id="mtbmap" viewBox="0 0 200 88">
+    <use href="#ground" fill="#e8e4c4"/>
+    <use href="#hills"/>
+    <use href="#wood" fill="url(#trees)"/>
+    <use href="#streets"/>
+    <use href="#water"/>
+    <use href="#road" stroke="#fff1d2" stroke-width="5"/>
+    <use href="#bike-path" stroke="#214c84" stroke-width="2.2" stroke-dasharray="5 2"/>
+    <use href="#trail" stroke="#146341" stroke-width="3"/>
+    <use href="#climb" stroke="#fff7d4" stroke-width="4.5"/>
+    <use href="#climb" stroke="#d04328" stroke-width="2.7"/>
+  </symbol>
+  <symbol id="esriSatellite" viewBox="0 0 200 88">
+    <use href="#ground" fill="#666f39"/>
+    <use href="#aerial"/>
+    <use href="#river" stroke="#467a83" stroke-width="6"/>
+    <use href="#road" stroke="#b8b395" stroke-width="2.5"/>
+    <use href="#ground" fill="#132239" opacity=".18"/>
+  </symbol>
+  <symbol id="basemapGrauWmts" viewBox="0 0 200 88">
+    <use href="#ground" fill="#ededed"/>
+    <use href="#wood" fill="#c5c6c5"/>
+    <use href="#field" fill="#dedede"/>
+    <use href="#river" stroke="#a9b0b4" stroke-width="9"/>
+    <use href="#brook" stroke="#a9b0b4" stroke-width="2"/>
+    <use href="#buildings" fill="#8f8f8f"/>
+    <use href="#lanes" stroke="#fff" stroke-width="3"/>
+    <use href="#road" stroke="#676767" stroke-width="5"/>
+    <use href="#road" stroke="white" stroke-width="3"/>
+  </symbol>
+  <symbol id="usgs-topo" viewBox="0 0 200 88">
+    <use href="#ground" fill="#fbf8ee"/>
+    <use href="#wood" fill="#c7e1bb"/>
+    <use href="#contour" stroke="#af7344" stroke-width="1"/>
+    <use href="#ground" fill="url(#survey)"/>
+    <use href="#river" stroke="#80bedd" stroke-width="5"/>
+    <use href="#brook" stroke="#4182b3" stroke-width="2"/>
+    <use href="#lanes" stroke="#877a76"/>
+    <use href="#buildings" fill="#443e39"/>
+    <use href="#road" stroke="#873730" stroke-width="4"/>
+    <use href="#road" stroke="#fff" stroke-width="1.5"/>
+  </symbol>
+  <symbol id="swissimage" viewBox="0 0 200 88">
+    <use href="#ground" fill="#8baa4d"/>
+    <use href="#aerial"/>
+    <use href="#river" stroke="#368e82" stroke-width="8"/>
+    <use href="#buildings" fill="#e1b09a"/>
+    <use href="#climb" stroke="#bdc08b" stroke-width="1.1"/>
+    <use href="#road" stroke="#e7e2d6" stroke-width="2"/>
+  </symbol>
+  <symbol id="topplusopen" viewBox="0 0 200 88">
+    <use href="#ground" fill="#fbf6ec"/>
+    <use href="#wood" fill="#bdd8c7"/>
+    <use href="#field" fill="#e1e9be"/>
+    <use href="#town" fill="#f0d7ce"/>
+    <use href="#water"/>
+    <use href="#lanes" stroke="#fff" stroke-width="3"/>
+    <use href="#buildings" fill="#a58d88"/>
+    <use href="#trail" stroke="#938373" stroke-dasharray="3 2"/>
+    <use href="#road" stroke="#d96653" stroke-width="5.5"/>
+    <use href="#road" stroke="#ffdf73" stroke-width="3"/>
+  </symbol>
+</svg>

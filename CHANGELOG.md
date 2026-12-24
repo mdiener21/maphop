@@ -8,6 +8,7 @@
 
 ### Changed
 
+- Map style is now a gallery. Each map has an illustrated preview of the same landscape, so you can compare styles before switching. Previews load no map tiles.
 - Map style shows the current map in the main menu and indicates which map is loading.
 
 ### Fixed
