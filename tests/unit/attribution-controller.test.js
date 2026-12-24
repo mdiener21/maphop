@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAttributionController } from "../../src/js/map/attribution-controller.js";
+import { createBaseMapConfigs } from "../../src/js/map/base-map-registry.js";
 
 function makeController(baseMapConfigs) {
     const attributionText = document.createElement("p");
@@ -27,6 +28,33 @@ beforeEach(() => {
 });
 
 describe("createAttributionController", () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("dates BKG credit only on successful TopPlusOpen tile loads", () => {
+        const maps = createBaseMapConfigs("");
+        const { controller, attributionText } = makeController(maps);
+        const source = maps.topplusopen.style.sources.basemap;
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 11, 31, 12));
+        controller.update("topplusopen", false);
+        controller.onSourceData({ source, tile: { state: "loaded" } });
+        expect(attributionText.textContent).toBe("© BKG (2026) dl-de/by-2-0, Datenquellen");
+        expect([...attributionText.querySelectorAll("a")].map(link => link.href)).toEqual([
+            "https://www.bkg.bund.de/",
+            "https://www.govdata.de/dl-de/by-2-0",
+            "https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_topplusopen.html"
+        ]);
+        vi.setSystemTime(new Date(2027, 0, 1, 12));
+        controller.onSourceData({ source });
+        controller.onSourceData({ source, tile: { state: "errored" } });
+        controller.onSourceData({ source: maps.mtbmap.style.sources.basemap, tile: { state: "loaded" } });
+        controller.update("topplusopen", true);
+        expect(attributionText.textContent).toContain("(2026)");
+        controller.onSourceData({ source, tile: { state: "loaded" } });
+        expect(attributionText.textContent).toContain("© BKG (2027)");
+        expect(attributionText.textContent).toContain("Terrain © Mapterhorn");
+    });
+
     it("keeps search attribution with the selected pin across style and terrain changes", () => {
         const { attributionText, controller } = makeController(baseMapConfigs);
         controller.update("bergfex", false, true);

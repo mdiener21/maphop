@@ -90,6 +90,7 @@ const attributionController = createAttributionController({
     attributionText: dom.attributionText,
     baseMapConfigs
 });
+map.on("sourcedata", attributionController.onSourceData);
 
 let searchPinVisible = false;
 

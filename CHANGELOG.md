@@ -4,6 +4,8 @@
 
 ### Added
 
+- Four base maps work without an API key. Choose MtbMap, USGS Topo (US only), SWISSIMAGE (Switzerland) or BKG TopPlusOpen (Germany).
+
 ### Changed
 
 - Map style shows the current map in the main menu and indicates which map is loading.

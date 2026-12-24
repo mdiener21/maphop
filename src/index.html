@@ -15,6 +15,10 @@
         script-src 'self' https://analytics.gomogi.com;
         style-src 'self' 'unsafe-inline';
         img-src 'self' data: blob:
+            https://tile.mtbmap.cz
+            https://basemap.nationalmap.gov
+            https://wmts.geo.admin.ch
+            https://sgx.geodatenzentrum.de
             https://tiles.bergfex.at
             https://tile.openstreetmap.org
             https://*.tile.opentopomap.org
@@ -28,6 +32,10 @@
             https://api.heigit.org
             https://pb.kanvana.com;
         connect-src 'self' https://analytics.gomogi.com
+            https://tile.mtbmap.cz
+            https://basemap.nationalmap.gov
+            https://wmts.geo.admin.ch
+            https://sgx.geodatenzentrum.de
             https://tiles.bergfex.at
             https://tile.openstreetmap.org
             https://*.tile.opentopomap.org
@@ -281,6 +289,18 @@
                                 </button>
                                 <button class="layer-option" type="button" role="radio" data-layer-key="basemapGrauWmts">
                                     basemap.at Grau WMTS
+                                </button>
+                                <button class="layer-option" type="button" role="radio" data-layer-key="mtbmap">
+                                    MtbMap
+                                </button>
+                                <button class="layer-option" type="button" role="radio" data-layer-key="usgs-topo">
+                                    USGS Topo · US only
+                                </button>
+                                <button class="layer-option" type="button" role="radio" data-layer-key="swissimage">
+                                    SWISSIMAGE · Switzerland
+                                </button>
+                                <button class="layer-option" type="button" role="radio" data-layer-key="topplusopen">
+                                    BKG TopPlusOpen · Germany
                                 </button>
                             </div>
                         </div>

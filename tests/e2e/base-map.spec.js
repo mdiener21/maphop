@@ -73,3 +73,27 @@ test('a base map whose style fails to load reverts to the previous one', async (
     await expect(baseMapRadio(page, 'OpenFreeMap Liberty')).not.toBeChecked();
     expect(await storedBaseLayer(page)).toBe('osm');
 });
+
+test('switches between keyless providers with the correct tiles and credits', async ({ page }) => {
+    test.setTimeout(90000);
+    await stubThirdPartyNetwork(page);
+    await page.goto('/');
+    const credits = page.locator('#attributionText');
+    const year = await page.evaluate(() => new Date().getFullYear());
+    for (const [key, name, hostname, credit] of [
+        ['mtbmap', 'MtbMap', 'tile.mtbmap.cz', '© OpenStreetMap contributors & USGS'],
+        ['usgs-topo', 'USGS Topo · US only', 'basemap.nationalmap.gov', 'USGS The National Map'],
+        ['swissimage', 'SWISSIMAGE · Switzerland', 'wmts.geo.admin.ch', '© swisstopo'],
+        ['topplusopen', 'BKG TopPlusOpen · Germany', 'sgx.geodatenzentrum.de', `© BKG (${year}) dl-de/by-2-0, Datenquellen`]
+    ]) {
+        await openMenuSection(page, 'Map style');
+        const [request] = await Promise.all([
+            page.waitForRequest(req => new URL(req.url()).hostname === hostname),
+            page.getByRole('radio', { name, exact: true }).click()
+        ]);
+        expect(new URL(request.url()).search).toBe('');
+        await expect(credits).toHaveText(credit);
+        expect(await storedBaseLayer(page)).toBe(key);
+        await expect(page.locator('#mapsSectionToggle')).toContainText(name);
+    }
+});

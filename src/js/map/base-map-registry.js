@@ -159,6 +159,52 @@ export function createBaseMapConfigs(thunderforestApiKey = readThunderforestApiK
                 tileSize: 256,
                 maxzoom: 20
             })
+        },
+        mtbmap: {
+            label: "MtbMap",
+            attribution: [
+                { type: "link", label: "OpenStreetMap", href: "https://www.openstreetmap.org/copyright", prefix: "© " },
+                { type: "text", value: "contributors & USGS", separator: " " }
+            ],
+            style: createRasterStyle(["https://tile.mtbmap.cz/mtbmap_tiles/{z}/{x}/{y}.png"], {
+                tileSize: 256,
+                maxzoom: 18
+            })
+        },
+        "usgs-topo": {
+            label: "USGS Topo · US only",
+            attribution: [
+                { type: "link", label: "USGS The National Map", href: "https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer" }
+            ],
+            style: createRasterStyle([
+                "https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}"
+            ], { tileSize: 256, maxzoom: 16 })
+        },
+        swissimage: {
+            label: "SWISSIMAGE · Switzerland",
+            attribution: [
+                { type: "link", label: "swisstopo", href: "https://www.swisstopo.admin.ch/en/faq-free-geodata", prefix: "© " }
+            ],
+            style: createRasterStyle([
+                "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg"
+            ], { tileSize: 256, maxzoom: 20 })
+        },
+        topplusopen: {
+            label: "BKG TopPlusOpen · Germany",
+            attribution: [
+                { type: "link", label: "BKG", href: "https://www.bkg.bund.de", prefix: "© " },
+                { type: "retrievalYear", separator: "" },
+                { type: "link", label: "dl-de/by-2-0", href: "https://www.govdata.de/dl-de/by-2-0", separator: " " },
+                {
+                    type: "link",
+                    label: "Datenquellen",
+                    href: "https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_topplusopen.html",
+                    separator: ", "
+                }
+            ],
+            style: createRasterStyle([
+                "https://sgx.geodatenzentrum.de/wmts_topplus_open/tile/1.0.0/web/default/WEBMERCATOR/{z}/{y}/{x}.png"
+            ], { tileSize: 256, maxzoom: 18 })
         }
     };
 }
