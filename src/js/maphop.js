@@ -90,6 +90,7 @@ const attributionController = createAttributionController({
     attributionText: dom.attributionText,
     baseMapConfigs
 });
+map.on("sourcedata", attributionController.onSourceData);
 
 let searchPinVisible = false;
 
@@ -166,11 +167,14 @@ const baseLayerController = createBaseLayerController({
     baseMapConfigs,
     layerMenuButton: dom.layerMenuButton,
     layerOptionElements: dom.layerOptionElements,
+    activeLayerLabel: dom.activeLayerLabel,
     initialActiveKey: initialBaseLayerKey,
     onStatus: setStatus,
     onStyleReady: restoreMapOverlays,
     onActiveLayerChanged: refreshAttribution,
-    onMenuClose: () => menuController.setOpen(false)
+    onMenuClose: () => {
+        if (dom.mapsSectionToggle.getAttribute("aria-expanded") === "true") menuController.close();
+    }
 });
 
 // Style loads discard custom sources/layers; re-add them in a fixed order.

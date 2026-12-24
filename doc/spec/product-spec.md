@@ -131,24 +131,34 @@ doc/
 
 ### 4.2 Base Map Selection
 
-Seven built-in providers selectable from the radio-button Maps menu, plus an optional Thunderforest layer when a build-time API key is configured:
+Eleven built-in providers selectable from the illustrated **Map style** gallery, plus the optional Thunderforest Outdoors and Transport layers when a build-time API key is configured:
 
 | Key | Name | Tile Size | Max Zoom |
 |-----|------|-----------|----------|
-| `bergfex` | bOSM | 512px | 20 |
+| `bergfex` | Bergfex OSM | 512px | 20 |
 | `osm` | OpenStreetMap | 256px | 19 |
 | `openfreemap` | OpenFreeMap Liberty | Style JSON | — |
 | `opentopo` | OpenTopoMap | 256px | 17 |
-| `outdoors` | Thunderforest Outdoors | 256px | 22 |
+| `outdoors` | Outdoors (Thunderforest) | 256px | 22 |
+| `transport` | Transport (Thunderforest) | 256px | 22 |
 | `cyclosm` | CyclOSM | 256px | 20 |
 | `esriSatellite` | Esri Satellite | 256px | 19 |
 | `basemapGrauWmts` | basemap.at Grau WMTS | 256px | 20 |
+| `mtbmap` | MtbMap | 256px | 18 |
+| `usgs-topo` | USGS Topo · US only | 256px | 16 |
+| `swissimage` | SWISSIMAGE · Switzerland | 256px | 20 |
+| `topplusopen` | BKG TopPlusOpen · Germany | 256px | 18 |
 
 **Persistence:** `localStorage` key `maphop-base-layer`; saved on successful style load; restored on page load (no second load needed); fallback `openfreemap`.
 
 - Switching triggers a 12-second style-load timeout; failure reverts to the previous layer and shows an error toast.
-- Menu button disabled during style loading.
-- The `outdoors` option is included only when `VITE_THUNDERFOREST_API_KEY` is present at build time; otherwise its menu button stays hidden and disabled.
+- Menu button disabled during style loading. The previous choice stays checked, the pending choice shows a loading indicator, and further activations are ignored until the switch or rollback finishes.
+- The main menu shows the active map's name under **Map style**.
+- Each option shows a decorative preview of the same fictional valley from a local SVG sprite (`src/images/base-map-previews.svg`). Browsing the gallery sends no requests to inactive providers, and names remain readable if the sprite is missing.
+- The gallery uses two columns from 300 CSS pixels of available width and compact rows below that.
+- Regional maps name their coverage and remain selectable everywhere. Selecting one keeps the camera position and never requests the device location.
+- The BKG TopPlusOpen credit shows the year of the last successful BKG tile load.
+- The `outdoors` and `transport` options are included only when `VITE_THUNDERFOREST_API_KEY` is present at build time; otherwise their menu buttons stay hidden and disabled.
 - After every style load: terrain source re-added → hillshade re-applied (if active) → geolocation overlay re-applied (this order keeps location dot above hillshade).
 - Attribution panel updates on every switch.
 - If `localStorage` is unavailable, falls back to openfreemap silently.
@@ -488,9 +498,9 @@ Menu → Location section → "3D Terrain" ON
 
 ### Flow 6: Base Map Switch
 ```
-Menu → Maps section → tap provider
-  → menu button disabled during load
-  → success: terrain/overlay restored → toast confirms
+Menu → Map style → compare previews → tap provider
+  → previous choice stays checked; pending choice shows loading; menu button disabled
+  → success: terrain/overlay restored → menu closes → toast confirms
   → OR timeout (12s): reverts to previous map → error toast
 ```
 
@@ -575,7 +585,7 @@ Glass effect: `backdrop-filter: blur(18px) saturate(140%)`. Shadow: `0 18px 45px
 | Favorite share button | 38×38px icon | Native share or clipboard copy |
 | Show on Map toggle | Full-width row, Favorites section | Animated pill; `data-state`; persists to localStorage |
 | Favorites pin | Map symbol layer | Green teardrop SVG; popup on hover |
-| Layer option | Full-width button | Radio-style, accent highlight |
+| Layer option | Illustrated card, two columns; compact full-width row below 300px of gallery width; min 48px high | Radio-style; mint outline and check mark when selected; separate focus outline and loading indicator |
 | Section toggle | Full-width header | Chevron rotates 180° on expand; Location (default closed), Favorites, Maps |
 | Status toast | 280px, bottom-center | Auto-hides 2.8s, slide-up animation; `aria-live="polite"` |
 | Attribution widget | Bottom-right (8px, 8px) | `©` button + collapsible glass panel; outside click closes |
@@ -631,7 +641,7 @@ Glass effect: `backdrop-filter: blur(18px) saturate(140%)`. Shadow: `0 18px 45px
 
 ### Testing
 - **Unit (Vitest + jsdom):** 115 tests across 16 files covering all pure-logic modules. Key decisions: `vi.resetModules()` + `new IDBFactory()` isolates IndexedDB per test; `vi.useFakeTimers()` drives the 15-minute idle timeout; `vi.mock('maplibre-gl')` stubs LngLatBounds for jsdom.
-- **E2E (Playwright, Firefox + Chromium):** 32 tests per browser covering page titles, DOM structure, menu interaction and navigation, plus the add/reload/delete favorite flow, shared location links, base map default/persistence/style-failure revert, and the Settings export/import round trip. All third-party requests are stubbed. On WSL2/Linux, Chromium needs `playwright install-deps chromium` (for `libnspr4.so`); otherwise run `--project=firefox`.
+- **E2E (Playwright, Firefox + Chromium):** 37 tests per browser covering page titles, DOM structure, menu interaction and navigation, plus the add/reload/delete favorite flow, shared location links, base map default/persistence/gallery/style-failure revert, and the Settings export/import round trip. All third-party requests are stubbed. On WSL2/Linux, Chromium needs `playwright install-deps chromium` (for `libnspr4.so`); otherwise run `--project=firefox`.
 
 ### Offline Support
 - Service worker caches app shell for offline launch.
@@ -675,7 +685,7 @@ Glass effect: `backdrop-filter: blur(18px) saturate(140%)`. Shadow: `0 18px 45px
 | Criterion | Measurement |
 |-----------|-------------|
 | Map loads | Default base layer renders within 3s on broadband |
-| Base map switching | All built-in providers, plus optional `outdoors` when configured, load or gracefully fall back |
+| Base map switching | All built-in providers, plus optional `outdoors` and `transport` when configured, load or gracefully fall back |
 | Base map preference persists | Last-used restored on reload; falls back to openfreemap when storage unavailable |
 | Location tracking | Accuracy circle, heading cone, and point render on activation |
 | Idle timeout | Tracking stops after 15 minutes of inactivity |
@@ -708,7 +718,7 @@ Not committed work items — known gaps and potential directions:
 
 - **Route/track recording** — leverage existing geolocation infrastructure for GPS tracks.
 - **Favorite categories/tags** — organize beyond a flat chronological list.
-- **Custom tile provider configuration** — user-defined tile URLs beyond the built-in maps and optional Thunderforest layer.
+- **Custom tile provider configuration** — user-defined tile URLs beyond the built-in maps and optional Thunderforest layers.
 - **Distance measurement** — tap-to-measure between two points.
 - **Dark/light theme toggle** — current dark theme is hardcoded.
 - **Altitude/elevation profile** — surface per-point elevation from Mapterhorn DEM.

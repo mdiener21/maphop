@@ -15,6 +15,10 @@
         script-src 'self' https://analytics.gomogi.com;
         style-src 'self' 'unsafe-inline';
         img-src 'self' data: blob:
+            https://tile.mtbmap.cz
+            https://basemap.nationalmap.gov
+            https://wmts.geo.admin.ch
+            https://sgx.geodatenzentrum.de
             https://tiles.bergfex.at
             https://tile.openstreetmap.org
             https://*.tile.opentopomap.org
@@ -28,6 +32,10 @@
             https://api.heigit.org
             https://pb.kanvana.com;
         connect-src 'self' https://analytics.gomogi.com
+            https://tile.mtbmap.cz
+            https://basemap.nationalmap.gov
+            https://wmts.geo.admin.ch
+            https://sgx.geodatenzentrum.de
             https://tiles.bergfex.at
             https://tile.openstreetmap.org
             https://*.tile.opentopomap.org
@@ -255,32 +263,57 @@
                         </button>
                         <div class="menu-section-panel" id="mapsSectionPanel">
                             <div class="map-options" role="radiogroup" aria-label="Base maps">
-                                <button class="layer-option" type="button" role="radio" data-layer-key="osm">
-                                    OpenStreetMap
-                                </button>
-                                <button class="layer-option" type="button" role="radio" data-layer-key="bergfex">
-                                    Bergfex OSM
-                                </button>
                                 <button class="layer-option" type="button" role="radio" data-layer-key="openfreemap">
-                                    OpenFreeMap Liberty
+                                    <svg aria-hidden="true" viewBox="0 0 200 88"><use href="./images/base-map-previews.svg#openfreemap"/></svg>
+                                    <span class="layer-name">OpenFreeMap Liberty</span>
+                                </button>
+                                <button class="layer-option" type="button" role="radio" data-layer-key="osm">
+                                    <svg aria-hidden="true" viewBox="0 0 200 88"><use href="./images/base-map-previews.svg#osm"/></svg>
+                                    <span class="layer-name">OpenStreetMap</span>
                                 </button>
                                 <button class="layer-option" type="button" role="radio" data-layer-key="opentopo">
-                                    OpenTopoMap
+                                    <svg aria-hidden="true" viewBox="0 0 200 88"><use href="./images/base-map-previews.svg#opentopo"/></svg>
+                                    <span class="layer-name">OpenTopoMap</span>
+                                </button>
+                                <button class="layer-option" type="button" role="radio" data-layer-key="bergfex">
+                                    <svg aria-hidden="true" viewBox="0 0 200 88"><use href="./images/base-map-previews.svg#bergfex"/></svg>
+                                    <span class="layer-name">Bergfex OSM</span>
                                 </button>
                                 <button class="layer-option" type="button" role="radio" data-layer-key="outdoors">
-                                    Outdoors
+                                    <svg aria-hidden="true" viewBox="0 0 200 88"><use href="./images/base-map-previews.svg#outdoors"/></svg>
+                                    <span class="layer-name">Outdoors</span>
                                 </button>
                                 <button class="layer-option" type="button" role="radio" data-layer-key="transport">
-                                    Transport
+                                    <svg aria-hidden="true" viewBox="0 0 200 88"><use href="./images/base-map-previews.svg#transport"/></svg>
+                                    <span class="layer-name">Transport</span>
                                 </button>
                                 <button class="layer-option" type="button" role="radio" data-layer-key="cyclosm">
-                                    CyclOSM
+                                    <svg aria-hidden="true" viewBox="0 0 200 88"><use href="./images/base-map-previews.svg#cyclosm"/></svg>
+                                    <span class="layer-name">CyclOSM</span>
+                                </button>
+                                <button class="layer-option" type="button" role="radio" data-layer-key="mtbmap">
+                                    <svg aria-hidden="true" viewBox="0 0 200 88"><use href="./images/base-map-previews.svg#mtbmap"/></svg>
+                                    <span class="layer-name">MtbMap</span>
                                 </button>
                                 <button class="layer-option" type="button" role="radio" data-layer-key="esriSatellite">
-                                    Esri Satellite
+                                    <svg aria-hidden="true" viewBox="0 0 200 88"><use href="./images/base-map-previews.svg#esriSatellite"/></svg>
+                                    <span class="layer-name">Esri Satellite</span>
                                 </button>
                                 <button class="layer-option" type="button" role="radio" data-layer-key="basemapGrauWmts">
-                                    basemap.at Grau WMTS
+                                    <svg aria-hidden="true" viewBox="0 0 200 88"><use href="./images/base-map-previews.svg#basemapGrauWmts"/></svg>
+                                    <span class="layer-name">basemap.at Grau WMTS</span>
+                                </button>
+                                <button class="layer-option" type="button" role="radio" data-layer-key="usgs-topo">
+                                    <svg aria-hidden="true" viewBox="0 0 200 88"><use href="./images/base-map-previews.svg#usgs-topo"/></svg>
+                                    <span class="layer-name">USGS Topo <span class="layer-region">· US only</span></span>
+                                </button>
+                                <button class="layer-option" type="button" role="radio" data-layer-key="swissimage">
+                                    <svg aria-hidden="true" viewBox="0 0 200 88"><use href="./images/base-map-previews.svg#swissimage"/></svg>
+                                    <span class="layer-name">SWISSIMAGE <span class="layer-region">· Switzerland</span></span>
+                                </button>
+                                <button class="layer-option" type="button" role="radio" data-layer-key="topplusopen">
+                                    <svg aria-hidden="true" viewBox="0 0 200 88"><use href="./images/base-map-previews.svg#topplusopen"/></svg>
+                                    <span class="layer-name">BKG TopPlusOpen <span class="layer-region">· Germany</span></span>
                                 </button>
                             </div>
                         </div>

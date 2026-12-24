@@ -4,9 +4,16 @@
 
 ### Added
 
+- Four base maps work without an API key. Choose MtbMap, USGS Topo (US only), SWISSIMAGE (Switzerland) or BKG TopPlusOpen (Germany).
+
 ### Changed
 
+- Map style is now a gallery. Each map has an illustrated preview of the same landscape, so you can compare styles before switching. Previews load no map tiles.
+- Map style shows the current map in the main menu and indicates which map is loading.
+
 ### Fixed
+
+- Repeated taps during a map switch or recovery no longer start competing requests. Keyboard focus returns to the menu button after a successful switch.
 
 ### Removed
 

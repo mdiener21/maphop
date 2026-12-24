@@ -46,7 +46,7 @@ Maphop is a lightweight map viewer you open in any modern browser. It gives you:
 - **Zero setup** — visit [maphop.eu](https://maphop.eu) and the map opens instantly.
 - **Complete privacy** — your saved locations live in your browser's IndexedDB only; nothing is sent to a server.
 - **Offline support** — a service worker caches the app shell so it loads even without a network connection.
-- **Multiple map styles** — choose from 7 built-in tile providers, with optional Thunderforest Outdoors support for self-hosted deployments.
+- **Multiple map styles** — compare illustrated previews of 11 built-in maps, with optional Thunderforest Outdoors and Transport support for self-hosted deployments.
 
 ---
 
@@ -54,7 +54,7 @@ Maphop is a lightweight map viewer you open in any modern browser. It gives you:
 
 | Feature | Description |
 |---------|-------------|
-| 🗺️ **Base Maps** | 7 built-in maps: OpenStreetMap, OpenFreeMap Liberty, OpenTopoMap, CyclOSM, Esri Satellite, basemap.at Grau, plus optional Thunderforest Outdoors when configured |
+| 🗺️ **Base Maps** | 11 built-in maps: OpenStreetMap, Bergfex OSM, OpenFreeMap Liberty, OpenTopoMap, CyclOSM, MtbMap, Esri Satellite, basemap.at Grau, USGS Topo (US only), SWISSIMAGE (Switzerland) and BKG TopPlusOpen (Germany), plus optional Thunderforest Outdoors and Transport when configured |
 | 📍 **Live Location** | Opt-in GPS tracking with an accuracy circle, heading cone, and follow mode |
 | ⭐ **Favorites** | Crosshair-based save flow, local-only storage in IndexedDB, and one-tap return to saved places |
 | 🔗 **Favorite Sharing** | Share any saved favorite as a deep link; recipients see a pin marker and a banner to add the spot to their own favorites or dismiss |
@@ -80,18 +80,24 @@ Visit **[https://maphop.eu](https://maphop.eu)** in any modern browser. The map 
 ### Switching Map Styles
 
 1. Tap the **☰ hamburger button** (top-right) to open the menu.
-2. Scroll to the **Maps** section and tap any style name to switch instantly.
+2. Open **Map style**, compare the previews and tap a map to switch.
 3. Maphop remembers the last base map you used and restores it on the next visit.
 
 Available styles:
 
 - **OpenStreetMap** — classic community-maintained street map
+- **Bergfex OSM** — outdoor map with footpaths and hiking trails
 - **OpenFreeMap Liberty** — clean, lightweight vector map
 - **OpenTopoMap** — topographic contour map, great for hiking
 - **Outdoors** — Thunderforest outdoor map for hiking and trail context when enabled by the deployment
+- **Transport** — Thunderforest public transport map when enabled by the deployment
 - **CyclOSM** — cycling-focused map with route highlights
+- **MtbMap** — mountain bike trails and terrain
 - **Esri Satellite** — satellite imagery
 - **basemap.at Grau** — greyscale Austrian base map
+- **USGS Topo** — topographic map, US only
+- **SWISSIMAGE** — aerial imagery of Switzerland from swisstopo
+- **BKG TopPlusOpen** — official topographic map focused on Germany
 
 ### Showing Your Location
 

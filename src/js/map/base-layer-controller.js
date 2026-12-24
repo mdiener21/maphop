@@ -60,7 +60,11 @@ function applyBaseStyle(map, style) {
 
         map.on("style.load", onStyleLoad);
         map.on("error", onError);
-        map.setStyle(style);
+        try {
+            map.setStyle(style);
+        } catch (error) {
+            onError({ error });
+        }
     });
 }
 
@@ -68,6 +72,7 @@ export function createBaseLayerController({
     map,
     baseMapConfigs,
     layerMenuButton,
+    activeLayerLabel,
     layerOptionElements,
     initialActiveKey,
     onStatus,
@@ -76,58 +81,63 @@ export function createBaseLayerController({
     onMenuClose
 }) {
     let activeBaseLayerKey = initialActiveKey;
+    let pendingKey = null;
 
-    function updateLayerOptionAvailability() {
+    function updateLayerOptionState() {
+        activeLayerLabel.textContent = baseMapConfigs[activeBaseLayerKey].label;
+        layerMenuButton.disabled = pendingKey !== null;
         layerOptionElements.forEach((element) => {
-            const isAvailable = Boolean(baseMapConfigs[element.dataset.layerKey]);
+            const key = element.dataset.layerKey;
+            const isAvailable = Boolean(baseMapConfigs[key]);
+            const isActive = isAvailable && key === activeBaseLayerKey;
             element.hidden = !isAvailable;
             element.disabled = !isAvailable;
-        });
-    }
-
-    function updateLayerOptionState(activeKey = activeBaseLayerKey) {
-        layerOptionElements.forEach((element) => {
-            const isActive = Boolean(baseMapConfigs[element.dataset.layerKey]) && element.dataset.layerKey === activeKey;
             element.dataset.active = String(isActive);
             element.setAttribute("aria-checked", String(isActive));
+            // Keep the focused choice focusable while the switch is in progress.
+            if (pendingKey !== null) element.setAttribute("aria-disabled", "true");
+            else element.removeAttribute("aria-disabled");
+            if (key === pendingKey) element.setAttribute("aria-busy", "true");
+            else element.removeAttribute("aria-busy");
         });
     }
 
-    updateLayerOptionAvailability();
-    updateLayerOptionState(activeBaseLayerKey);
+    updateLayerOptionState();
 
     async function setBaseLayer(key) {
+        if (pendingKey !== null) return;
         if (!baseMapConfigs[key] || key === activeBaseLayerKey) {
             onMenuClose();
             return;
         }
 
-        const previousBaseLayerKey = activeBaseLayerKey;
-        layerMenuButton.disabled = true;
+        pendingKey = key;
+        updateLayerOptionState();
+        onStatus("Loading " + baseMapConfigs[key].label + "…");
 
         try {
             await applyBaseStyle(map, baseMapConfigs[key].style);
             onStyleReady();
             activeBaseLayerKey = key;
             saveBaseLayerPreference(key);
-            updateLayerOptionState(key);
-            onActiveLayerChanged(activeBaseLayerKey);
-            onMenuClose();
-            onStatus("Base map switched to " + baseMapConfigs[key].label + ".");
         } catch (error) {
             try {
-                await applyBaseStyle(map, baseMapConfigs[previousBaseLayerKey].style);
+                await applyBaseStyle(map, baseMapConfigs[activeBaseLayerKey].style);
                 onStyleReady();
             } catch (restoreError) {
                 console.error("Unable to restore the previous base map.", restoreError);
             }
 
-            updateLayerOptionState(activeBaseLayerKey);
             onStatus("Unable to load " + baseMapConfigs[key].label + ".");
             console.error(error);
+            return;
         } finally {
-            layerMenuButton.disabled = false;
+            pendingKey = null;
+            updateLayerOptionState();
         }
+        onActiveLayerChanged(activeBaseLayerKey);
+        onMenuClose();
+        onStatus("Base map switched to " + baseMapConfigs[key].label + ".");
     }
 
     return {
