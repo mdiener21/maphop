@@ -1,11 +1,14 @@
 name: Build and Deploy
 
 # Automatic flow (push to main):
-#   1. Regular commit → patch bump committed back → triggers a second run → build + deploy
-#   2. Bump commit (prefixed "chore: bump version") → build + deploy only
+#   Patch bump committed with [skip ci] → build + deploy + release in the same run.
+#   If the latest commit is already a version bump (for example when re-running a
+#   failed deploy), it is deployed again without another bump.
 #
 # Manual flow (workflow_dispatch):
-#   Choose patch / minor / major → bump committed with [skip ci] → build + deploy in same run
+#   Choose patch / minor / major → same steps with the chosen bump.
+#
+# Runs are queued, and each one starts from the latest commit on the branch.
 #
 # Requires a GH_PAT secret (classic PAT with "repo" scope, or fine-grained with
 # "Contents: write"). The token owner must be allowed to bypass branch-protection
@@ -26,6 +29,10 @@ on:
           - minor
           - major
 
+concurrency:
+  group: version-and-deploy
+  cancel-in-progress: false
+
 jobs:
   version-and-deploy:
     runs-on: ubuntu-latest
@@ -36,6 +43,8 @@ jobs:
         with:
           # PAT needed so the bump commit can push through branch protection.
           token: ${{ secrets.GH_PAT }}
+          # The branch tip, not the triggering commit: a queued run may be behind.
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
@@ -52,16 +61,24 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      # ── Auto patch bump ──────────────────────────────────────────────────────
-      # Runs on regular pushes only. Bumps patch, commits, and pushes — which
-      # triggers a second workflow run that handles the actual build + deploy.
-      - name: Auto patch bump
-        if: "github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore: bump version')"
+      # ── Version bump ─────────────────────────────────────────────────────────
+      # If another commit lands first, start again from the new tip. Retrying the
+      # same push would be rejected every time.
+      - name: Bump version
+        env:
+          BUMP_TYPE: ${{ inputs.bump_type || 'patch' }}
         run: |
-          npm version patch --no-git-tag-version
-          export NEW_VERSION=$(node -p "require('./package.json').version")
-          export TODAY=$(date +%Y-%m-%d)
-          python3 - <<'PYEOF'
+          for attempt in 1 2 3 4 5; do
+            git fetch origin "$GITHUB_REF_NAME"
+            git switch --detach FETCH_HEAD
+            if [ "$GITHUB_EVENT_NAME" = push ] && [[ "$(git log -1 --format=%s)" == "chore: bump version"* ]]; then
+              echo "Already versioned; deploying the current version."
+              exit 0
+            fi
+            npm version "$BUMP_TYPE" --no-git-tag-version
+            export NEW_VERSION=$(node -p "require('./package.json').version")
+            export TODAY=$(date +%Y-%m-%d)
+            python3 - <<'PYEOF'
           import os
           v, d = os.environ['NEW_VERSION'], os.environ['TODAY']
           new_block = (
@@ -75,75 +92,29 @@ jobs:
           text = open(path).read()
           open(path, 'w').write(text.replace('## [Unreleased]', new_block + f'## [{v}] - {d}', 1))
           PYEOF
-          git add package.json pnpm-lock.yaml CHANGELOG.md
-          git commit -m "chore: bump version to v$NEW_VERSION"
-          for attempt in 1 2 3; do
-            if git push; then
-              break
+            git add package.json pnpm-lock.yaml CHANGELOG.md
+            git commit -m "chore: bump version to v$NEW_VERSION [skip ci]"
+            if git push origin "HEAD:$GITHUB_REF_NAME"; then
+              exit 0
             fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "::error::git push failed after 3 attempts."
-              exit 1
-            fi
-            echo "git push failed (attempt ${attempt}/3). Retrying in 10s..."
-            sleep 10
+            echo "git push failed (attempt ${attempt}/5). Retrying from the latest commit in 5s..."
+            sleep 5
           done
-          echo "SKIP_DEPLOY=true" >> $GITHUB_ENV
-
-      # ── Manual bump (workflow_dispatch) ─────────────────────────────────────
-      # Bumps to the chosen type. Uses [skip ci] so the resulting push does not
-      # trigger a redundant second deploy run.
-      - name: Manual version bump
-        if: "github.event_name == 'workflow_dispatch'"
-        run: |
-          npm version ${{ github.event.inputs.bump_type }} --no-git-tag-version
-          export NEW_VERSION=$(node -p "require('./package.json').version")
-          export TODAY=$(date +%Y-%m-%d)
-          python3 - <<'PYEOF'
-          import os
-          v, d = os.environ['NEW_VERSION'], os.environ['TODAY']
-          new_block = (
-              '## [Unreleased]\n\n'
-              '### Added\n\n'
-              '### Changed\n\n'
-              '### Fixed\n\n'
-              '### Removed\n\n'
-          )
-          path = 'CHANGELOG.md'
-          text = open(path).read()
-          open(path, 'w').write(text.replace('## [Unreleased]', new_block + f'## [{v}] - {d}', 1))
-          PYEOF
-          git add package.json pnpm-lock.yaml CHANGELOG.md
-          git commit -m "chore: bump version to v$NEW_VERSION [skip ci]"
-          for attempt in 1 2 3; do
-            if git push; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "::error::git push failed after 3 attempts."
-              exit 1
-            fi
-            echo "git push failed (attempt ${attempt}/3). Retrying in 10s..."
-            sleep 10
-          done
+          echo "::error::git push failed after 5 attempts."
+          exit 1
 
       # ── Build & deploy ───────────────────────────────────────────────────────
-      # Skipped after an auto patch bump (the next triggered run will deploy).
-      # Runs on bump commits and manual dispatches.
       - run: pnpm install --frozen-lockfile
-        if: env.SKIP_DEPLOY != 'true'
 
       # The tile/routing keys must be present at build time: Vite inlines them
       # into the bundle via `define` in vite.config.js. Without them the build
       # succeeds but ships an empty key, and routing silently makes no request.
       - run: npm run build
-        if: env.SKIP_DEPLOY != 'true'
         env:
           VITE_THUNDERFOREST_API_KEY: ${{ secrets.VITE_THUNDERFOREST_API_KEY }}
           VITE_OPENROUTESERVICE_API_KEY: ${{ secrets.VITE_OPENROUTESERVICE_API_KEY }}
 
       - name: Install lftp
-        if: env.SKIP_DEPLOY != 'true'
         run: sudo apt-get update && sudo apt-get install -y lftp ca-certificates
 
       # Connect using the hostname on the server's TLS certificate, not maphop.eu.
@@ -151,7 +122,6 @@ jobs:
       # so connecting as maphop.eu fails hostname verification — that mismatch, not
       # a bad certificate, is why verification was previously turned off.
       - name: Deploy via lftp
-        if: env.SKIP_DEPLOY != 'true'
         run: |
           if [ -z "${FTP_HOST}" ]; then
             echo "::error::FTP_HOST secret is not set. It must be the hostname on the server's"
@@ -180,7 +150,6 @@ jobs:
       # Runs after a successful deploy. Extracts the matching CHANGELOG section
       # as release notes, tags the bump commit, and publishes as the latest release.
       - name: Tag and publish GitHub release
-        if: env.SKIP_DEPLOY != 'true'
         run: |
           export VERSION=$(node -p "require('./package.json').version")
           TAG="v$VERSION"
