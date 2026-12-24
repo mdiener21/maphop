@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- Deployments no longer fail after a dependency update or when two changes are merged close together. The version bump, deploy and release now happen in one run.
+
 ### Removed
 
 ## [2.0.31] - 2026-12-24
