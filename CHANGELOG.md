@@ -6,7 +6,11 @@
 
 ### Changed
 
+- Map style shows the current map in the main menu and indicates which map is loading.
+
 ### Fixed
+
+- Repeated taps during a map switch or recovery no longer start competing requests. Keyboard focus returns to the menu button after a successful switch.
 
 ### Removed
 

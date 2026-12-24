@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openMenuSection, stubThirdPartyNetwork } from './support/network.js';
+import { minimalStyle, openMenuSection, stubThirdPartyNetwork } from './support/network.js';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -12,6 +12,37 @@ test('a first visit uses OpenFreeMap Liberty', async ({ page }) => {
     await openMenuSection(page, 'Map style');
 
     await expect(baseMapRadio(page, 'OpenFreeMap Liberty')).toBeChecked();
+});
+
+test('a keyboard switch keeps the previous choice checked until the style is ready', async ({ page }) => {
+    await stubThirdPartyNetwork(page);
+    await page.addInitScript(() => localStorage.setItem('maphop-base-layer', 'osm'));
+    const response = Promise.withResolvers();
+    await page.route('https://tiles.openfreemap.org/styles/liberty', async route => {
+        await response.promise;
+        await route.fulfill({ json: minimalStyle });
+    });
+    await page.goto('/');
+    await page.locator('#layerMenuButton').click();
+    await expect(page.locator('#mapsSectionToggle')).toContainText('OpenStreetMap');
+    await page.locator('#mapsSectionToggle').click();
+    const liberty = baseMapRadio(page, 'OpenFreeMap Liberty');
+    await liberty.press('Enter');
+    try {
+        await expect(liberty).toHaveAttribute('aria-busy', 'true');
+        await expect(baseMapRadio(page, 'OpenStreetMap')).toBeChecked();
+        await expect(baseMapRadio(page, 'OpenTopoMap')).toBeDisabled();
+        expect(await storedBaseLayer(page)).toBe('osm');
+    } finally {
+        response.resolve();
+    }
+    await expect(page.locator('#layerMenuButton')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(page.locator('#mapsSectionToggle')).toContainText('OpenFreeMap Liberty');
+    await page.locator('#mapsSectionToggle').click();
+    await expect(liberty).toBeChecked();
+    await liberty.press('Space');
+    await expect(page.locator('#layerMenuButton')).toBeFocused();
 });
 
 test('the chosen base map is restored after a reload', async ({ page }) => {

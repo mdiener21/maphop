@@ -82,6 +82,7 @@ export function getMapPageDom() {
         favoritesSectionToggle,
         routingSectionToggle,
         mapsSectionToggle,
+        activeLayerLabel: mapsSectionToggle.querySelector(".menu-category-description"),
         menuSectionToggleElements: [locationSectionToggle, favoritesSectionToggle, routingSectionToggle, mapsSectionToggle].filter(Boolean),
         appVersionElement: document.getElementById("appVersion"),
         layerOptionElements: Array.from(document.querySelectorAll(".layer-option")),

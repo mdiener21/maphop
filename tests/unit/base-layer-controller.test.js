@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createBaseLayerController } from "../../src/js/map/base-layer-controller.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createBaseLayerController, loadBaseLayerPreference } from "../../src/js/map/base-layer-controller.js";
 
 function makeMap() {
     const listeners = new Map();
@@ -34,6 +34,7 @@ function makeLayerOptionElements() {
 function makeController(overrides = {}) {
     const map = makeMap();
     const layerMenuButton = document.createElement("button");
+    const activeLayerLabel = document.createElement("span");
     const layerOptionElements = makeLayerOptionElements();
     const onStatus = vi.fn();
     const onStyleReady = vi.fn();
@@ -48,6 +49,7 @@ function makeController(overrides = {}) {
         map,
         baseMapConfigs,
         layerMenuButton,
+        activeLayerLabel,
         layerOptionElements,
         initialActiveKey: "bergfex",
         onStatus,
@@ -60,6 +62,7 @@ function makeController(overrides = {}) {
     return {
         map,
         layerMenuButton,
+        activeLayerLabel,
         layerOptionElements,
         onStatus,
         onStyleReady,
@@ -71,10 +74,73 @@ function makeController(overrides = {}) {
 }
 
 beforeEach(() => {
+    localStorage.clear();
     vi.useFakeTimers();
 });
 
+afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+});
+
 describe("createBaseLayerController", () => {
+    it("keeps the active map until one switch succeeds and re-enables the opener before closing", async () => {
+        const { controller, map, layerMenuButton, activeLayerLabel, layerOptionElements, onMenuClose } = makeController();
+        let canReturnFocus = false;
+        onMenuClose.mockImplementation(() => { canReturnFocus = !layerMenuButton.disabled; });
+        const pending = controller.setBaseLayer("osm");
+        const [current, next] = layerOptionElements;
+        expect(activeLayerLabel.textContent).toBe("Bergfex OSM");
+        expect(current.getAttribute("aria-checked")).toBe("true");
+        expect(next.getAttribute("aria-busy")).toBe("true");
+        expect(localStorage.getItem("maphop-base-layer")).toBeNull();
+        await controller.setBaseLayer("bergfex");
+        await controller.setBaseLayer("osm");
+        expect(map.setStyle).toHaveBeenCalledOnce();
+        expect(onMenuClose).not.toHaveBeenCalled();
+
+        map.trigger("style.load");
+        await pending;
+        expect(activeLayerLabel.textContent).toBe("OpenStreetMap");
+        expect(next.hasAttribute("aria-busy")).toBe(false);
+        expect(canReturnFocus).toBe(true);
+        expect(localStorage.getItem("maphop-base-layer")).toBe("osm");
+    });
+
+    it("blocks re-entry during rollback and allows a retry even when rollback fails", async () => {
+        const { controller, map, layerOptionElements, activeLayerLabel } = makeController();
+        localStorage.setItem("maphop-base-layer", "bergfex");
+        const pending = controller.setBaseLayer("osm");
+        map.trigger("error");
+        await Promise.resolve();
+        expect(layerOptionElements[1].getAttribute("aria-busy")).toBe("true");
+        await controller.setBaseLayer("osm");
+        expect(map.setStyle).toHaveBeenCalledTimes(2);
+        map.trigger("error");
+        await pending;
+        expect(activeLayerLabel.textContent).toBe("Bergfex OSM");
+        expect(localStorage.getItem("maphop-base-layer")).toBe("bergfex");
+        expect(layerOptionElements[1].hasAttribute("aria-disabled")).toBe(false);
+
+        const retry = controller.setBaseLayer("osm");
+        map.trigger("style.load");
+        await retry;
+        expect(controller.activeKey).toBe("osm");
+    });
+
+    it("ignores unavailable preferences and survives blocked storage", async () => {
+        localStorage.setItem("maphop-base-layer", "outdoors");
+        expect(loadBaseLayerPreference(["osm"])).toBeNull();
+        vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+        vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+        expect(loadBaseLayerPreference(["osm"])).toBeNull();
+        const { controller, map, activeLayerLabel } = makeController();
+        const pending = controller.setBaseLayer("osm");
+        map.trigger("style.load");
+        await pending;
+        expect(activeLayerLabel.textContent).toBe("OpenStreetMap");
+    });
+
     it("hides unavailable layer options during initialization", () => {
         const { layerOptionElements } = makeController();
 

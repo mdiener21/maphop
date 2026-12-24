@@ -62,7 +62,7 @@ export function createBaseMapConfigs(thunderforestApiKey = readThunderforestApiK
             })
         },
         bergfex: {
-            label: "OSM-bx",
+            label: "Bergfex OSM",
             attribution: [
                 { type: "link", label: "osm-bx", href: "https://www.bergfex.at", prefix: "© " },
                 { type: "link", label: "OSM contributors", href: "https://www.openstreetmap.org/copyright", prefix: "© " }

@@ -22,6 +22,12 @@ export async function stubThirdPartyNetwork(page, { failOpenFreeMapStyle = false
             } else {
                 await route.fulfill({ json: minimalStyle });
             }
+        } else if (url.hostname === 'tiles.mapterhorn.com' && url.pathname === '/tilejson.json') {
+            await route.fulfill({ json: {
+                tilejson: '3.0.0',
+                tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.png'],
+                maxzoom: 12
+            } });
         } else if (url.hostname === 'api.open-meteo.com') {
             await route.fulfill({ json: { elevation: [stubbedElevationMeters] } });
         } else if (/\.(png|jpe?g)$/i.test(url.pathname) || url.hostname.includes('tile')) {

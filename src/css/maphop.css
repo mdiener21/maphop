@@ -1006,6 +1006,12 @@ body::before {
     float: right;
     color: var(--accent);
 }
+.control-menu .layer-option[aria-disabled="true"] { cursor: progress; }
+.control-menu .layer-option[aria-busy="true"]::after {
+    content: "…";
+    float: right;
+    color: var(--accent);
+}
 .control-menu .menu-toggle-row { border-radius: 10px; }
 .control-menu .terrain-toggle-row { margin-top: 16px; }
 .control-menu .menu-action-button { min-height: 48px; border-radius: 10px; margin-bottom: 12px; }
