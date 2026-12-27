@@ -3,7 +3,7 @@ import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 import { Protocol as PmtilesProtocol } from "pmtiles";
 import { version } from "../../package.json";
 import { createFavoriteCloudStore } from "./favorite-cloud-store.js";
-import { LocationTracker } from "./location-tracker.js";
+import { LocationTracker, locationBottomLayerId } from "./location-tracker.js";
 import { createAttributionController } from "./map/attribution-controller.js";
 import { createBaseLayerController, loadBaseLayerPreference } from "./map/base-layer-controller.js";
 import { baseMapConfigs } from "./map/base-map-registry.js";
@@ -135,6 +135,7 @@ const routingController = createRoutingController({
     apiKey: openRouteServiceApiKey,
     panel: dom.routingPanel,
     summary: dom.routeSummary,
+    beforeLayerId: locationBottomLayerId,
     onMenuClose: () => menuController.setOpen(false),
     onMenuOpen: () => window.setTimeout(() => {
         menuController.setOpen(true);

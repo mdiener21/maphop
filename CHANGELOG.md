@@ -8,6 +8,11 @@
 
 ### Fixed
 
+- Your location and direction of travel are now clear at every zoom level. The dot stands out on light, dark and satellite maps, and an arrow of constant size replaces the direction cone.
+- The direction of travel now also appears at walking pace when the device doesn't report a heading, and stays visible for 10 seconds after you stop.
+- The location dot and direction arrow are no longer covered by the line of a calculated route.
+- The place search tests for the production build pass again. They now use the current openrouteservice address.
+
 ### Removed
 
 ## [2.0.32] - 2026-12-24

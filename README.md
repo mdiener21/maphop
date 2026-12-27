@@ -55,7 +55,7 @@ Maphop is a lightweight map viewer you open in any modern browser. It gives you:
 | Feature | Description |
 |---------|-------------|
 | 🗺️ **Base Maps** | 11 built-in maps: OpenStreetMap, Bergfex OSM, OpenFreeMap Liberty, OpenTopoMap, CyclOSM, MtbMap, Esri Satellite, basemap.at Grau, USGS Topo (US only), SWISSIMAGE (Switzerland) and BKG TopPlusOpen (Germany), plus optional Thunderforest Outdoors and Transport when configured |
-| 📍 **Live Location** | Opt-in GPS tracking with an accuracy circle, heading cone, and follow mode |
+| 📍 **Live Location** | Opt-in GPS tracking with an accuracy circle, direction arrow, and follow mode |
 | ⭐ **Favorites** | Crosshair-based save flow, local-only storage in IndexedDB, and one-tap return to saved places |
 | 🔗 **Favorite Sharing** | Share any saved favorite as a deep link; recipients see a pin marker and a banner to add the spot to their own favorites or dismiss |
 | 📌 **Favorites Overlay** | Show all saved favorites as pin markers directly on the map |

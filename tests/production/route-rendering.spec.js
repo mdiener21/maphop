@@ -64,6 +64,61 @@ test('production build paints the route red with a white outline', async ({ page
     }), { message: 'the map canvas should contain the red route and its white outline' }).toBe(true);
 });
 
+test('the location dot stays above the route line', async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'geolocation', {
+            value: {
+                watchPosition: (onPosition) => {
+                    window.sendFix = coords => onPosition({ coords, timestamp: Date.now() });
+                    return 1;
+                },
+                clearWatch: () => {}
+            }
+        });
+    });
+    await stubRouting(page);
+    await page.goto('/');
+    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await page.locator('#mapLocationToggleButton').click();
+    await page.evaluate(() => window.sendFix({ longitude: 14.268, latitude: 46.59, accuracy: 10 }));
+
+    // The first fix centers the map, so this route runs straight through the location.
+    await page.locator('#layerMenuButton').click();
+    await page.locator('#routingSectionToggle').click();
+    await page.locator('#routeStartButton').click();
+    await page.locator('#map').click({ position: { x: 400, y: 360 } });
+    await page.locator('#routeDestinationButton').click();
+    await page.locator('#map').click({ position: { x: 880, y: 360 } });
+    await expect(page.locator('#routeDistance')).toHaveText('Distance: 1.2 km');
+
+    await expect(async () => {
+        // Only the dot and the route beside it, inside the accuracy circle's green outline.
+        const screenshot = await page.screenshot({ clip: { x: 600, y: 320, width: 80, height: 80 } });
+        const pixels = await page.evaluate(async (base64) => {
+            const image = new Image();
+            image.src = `data:image/png;base64,${base64}`;
+            await image.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = image.width;
+            canvas.height = image.height;
+            const context = canvas.getContext('2d');
+            context.drawImage(image, 0, 0);
+            const { data } = context.getImageData(0, 0, image.width, image.height);
+            const count = { dot: 0, route: 0 };
+            for (let index = 0; index < data.length; index += 4) {
+                const [red, green, blue] = data.slice(index, index + 3);
+                if (red < 50 && green > 140 && blue > 100 && blue < 160) count.dot += 1;
+                if (red > 140 && green < 80 && blue < 80) count.route += 1;
+            }
+            return count;
+        }, screenshot.toString('base64'));
+        expect(pixels.route).toBeGreaterThan(200);
+        // About 164 pixels of the dot are visible; a route line on top would leave about 32.
+        expect(pixels.dot).toBeGreaterThan(120);
+    }).toPass({ timeout: 15_000 });
+    await page.screenshot({ path: 'test-results/location-above-route.png' });
+});
+
 test('desktop hiking guide opens with the keyboard and restores focus', async ({ page }) => {
     await selectDesktopRoute(page);
     const help = page.getByRole('region', { name: 'Route summary' }).getByRole('link', { name: 'DIN 33466' });
