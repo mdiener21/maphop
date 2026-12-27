@@ -3,8 +3,17 @@ const locationZoom = 18;
 const followDurationMs = 160;
 const locationSourceId = "user-location";
 const locationAccuracyLayerId = "user-location-accuracy";
-const locationHeadingLayerId = "user-location-heading";
+const locationAccuracyOutlineLayerId = "user-location-accuracy-outline";
+const locationShadowLayerId = "user-location-shadow";
+const locationEdgeLayerId = "user-location-edge";
 const locationPointLayerId = "user-location-point";
+const locationHeadingLayerId = "user-location-heading";
+const headingImageId = "user-location-arrow";
+const headingImagePixelRatio = 3;
+const headingHoldMs = 10 * 1000;
+const minHeadingDistanceMeters = 5;
+const minProgressMeters = 1;
+const minMovingSpeed = 0.7;
 const earthRadiusMeters = 6371008.8;
 
 function toRadians(degrees) {
@@ -75,49 +84,113 @@ function createCirclePolygon(center, radiusMeters, steps = 48) {
     return coordinates;
 }
 
-function createHeadingConeBands(center, headingDegrees, accuracyMeters) {
-    const spreadDegrees = 22;
-    const coneLength = Math.max(accuracyMeters * 0.9, 55);
-    const arcPoints = 18;
-    const numBands = 6;
-    const bands = [];
-    const arcPoint = (step, radius) => destinationPoint(
-        center,
-        headingDegrees - spreadDegrees + spreadDegrees * 2 * (step / arcPoints),
-        radius
-    );
+// Signed distance from a point to a closed polygon; negative inside.
+function signedDistanceToPolygon(x, y, vertices) {
+    let distanceSquared = Infinity;
+    let inside = false;
+    vertices.forEach(([startX, startY], index) => {
+        const [endX, endY] = vertices[(index + 1) % vertices.length];
+        const edgeX = endX - startX;
+        const edgeY = endY - startY;
+        const along = ((x - startX) * edgeX + (y - startY) * edgeY) / (edgeX ** 2 + edgeY ** 2);
+        const clamped = Math.min(Math.max(along, 0), 1);
+        distanceSquared = Math.min(
+            distanceSquared,
+            (x - startX - edgeX * clamped) ** 2 + (y - startY - edgeY * clamped) ** 2
+        );
+        if ((startY > y) !== (endY > y) && x < startX + edgeX * (y - startY) / edgeY) inside = !inside;
+    });
+    return (inside ? -1 : 1) * Math.sqrt(distanceSquared);
+}
 
-    for (let band = 0; band < numBands; band++) {
-        const innerRadius = (band / numBands) * coneLength;
-        const outerRadius = ((band + 1) / numBands) * coneLength;
-        const coordinates = [];
+// Dark arrowhead with a white outline, pointing north. The image is centered on
+// the location so that rotating it swings the arrowhead around the dot.
+function createHeadingImage() {
+    const halfSize = 40;
+    const outlineWidth = 2.5;
+    const arrowhead = [[0, -35], [12, -18.5], [0, -22], [-12, -18.5]];
+    const fillColor = [11, 24, 28];
+    const size = halfSize * 2 * headingImagePixelRatio;
+    const data = new Uint8ClampedArray(size * size * 4);
+    const coverage = (distance) => Math.min(Math.max(0.5 - distance * headingImagePixelRatio, 0), 1);
 
-        if (band === 0) {
-            // Innermost band: fan from center point to first arc
-            coordinates.push(center);
-            for (let i = 0; i <= arcPoints; i++) {
-                coordinates.push(arcPoint(i, outerRadius));
-            }
-            coordinates.push(center);
-        } else {
-            // Ring sector: walk inner arc forward, outer arc backward, close
-            for (let i = 0; i <= arcPoints; i++) {
-                coordinates.push(arcPoint(i, innerRadius));
-            }
-            for (let i = arcPoints; i >= 0; i--) {
-                coordinates.push(arcPoint(i, outerRadius));
-            }
-            coordinates.push(coordinates[0]);
+    for (let row = 0; row < size; row += 1) {
+        for (let column = 0; column < size; column += 1) {
+            const distance = signedDistanceToPolygon(
+                (column + 0.5) / headingImagePixelRatio - halfSize,
+                (row + 0.5) / headingImagePixelRatio - halfSize,
+                arrowhead
+            );
+            const fill = coverage(distance);
+            const offset = (row * size + column) * 4;
+            fillColor.forEach((channel, index) => {
+                data[offset + index] = channel * fill + 255 * (1 - fill);
+            });
+            data[offset + 3] = 255 * coverage(distance - outlineWidth);
         }
-
-        bands.push({ coordinates, bandIndex: band });
     }
 
-    return bands;
+    return { width: size, height: size, data };
 }
 
 function createEmptyLocationFeatureCollection() {
     return { type: "FeatureCollection", features: [] };
+}
+
+// Bottom to top. The dot and arrow use fixed pixel sizes so they look the same at every zoom.
+function createLocationLayers() {
+    const layer = (id, type, kind, properties) => ({
+        id,
+        type,
+        source: locationSourceId,
+        filter: ["==", ["get", "kind"], kind],
+        ...properties
+    });
+
+    return [
+        layer(locationAccuracyLayerId, "fill", "accuracy", {
+            paint: { "fill-color": "#17c08b", "fill-opacity": 0.1 }
+        }),
+        layer(locationAccuracyOutlineLayerId, "line", "accuracy", {
+            paint: { "line-color": "#12a578", "line-width": 1.5, "line-opacity": 0.85 }
+        }),
+        layer(locationShadowLayerId, "circle", "point", {
+            paint: {
+                "circle-radius": 20,
+                "circle-color": "#0b181c",
+                "circle-opacity": 0.45,
+                "circle-blur": 0.8,
+                "circle-translate": [0, 2],
+                "circle-pitch-scale": "viewport"
+            }
+        }),
+        layer(locationEdgeLayerId, "circle", "point", {
+            paint: {
+                "circle-radius": 13,
+                "circle-color": "#0b181c",
+                "circle-pitch-scale": "viewport"
+            }
+        }),
+        layer(locationPointLayerId, "circle", "point", {
+            paint: {
+                "circle-radius": 8,
+                "circle-color": "#17c08b",
+                "circle-stroke-color": "#ffffff",
+                "circle-stroke-width": 4,
+                "circle-pitch-scale": "viewport"
+            }
+        }),
+        layer(locationHeadingLayerId, "symbol", "heading", {
+            layout: {
+                "icon-image": headingImageId,
+                "icon-rotate": ["get", "heading"],
+                "icon-rotation-alignment": "map",
+                "icon-pitch-alignment": "viewport",
+                "icon-allow-overlap": true,
+                "icon-ignore-placement": true
+            }
+        })
+    ];
 }
 
 export class LocationTracker {
@@ -130,7 +203,11 @@ export class LocationTracker {
         this._following = true;
         this._lastLngLat = null;
         this._lastElevationFix = null;
-        this._previousFix = null;
+        this._lastAccuracy = null;
+        this._headingReference = null;
+        this._headingProgress = 0;
+        this._heading = null;
+        this._headingTimeoutId = null;
         this._trackingIdleTimeoutId = null;
         this._currentFeatureCollection = createEmptyLocationFeatureCollection();
     }
@@ -173,9 +250,7 @@ export class LocationTracker {
         }
 
         this._following = true;
-        this._lastLngLat = null;
-        this._lastElevationFix = null;
-        this._previousFix = null;
+        this.clearLocation();
         this._onTrackingStateChange(true);
         this._onStatus("Requesting your current position...");
         this._scheduleIdleTimeout();
@@ -199,6 +274,7 @@ export class LocationTracker {
         }
 
         this._clearIdleTimeout();
+        this._clearHeading();
         this._onTrackingStateChange(false);
 
         if (message) {
@@ -207,11 +283,9 @@ export class LocationTracker {
     }
 
     clearLocation() {
-        this._currentFeatureCollection = createEmptyLocationFeatureCollection();
-        this._previousFix = null;
         this._lastLngLat = null;
         this._lastElevationFix = null;
-        this._syncOverlay();
+        this._clearHeading();
     }
 
     registerActivity() {
@@ -230,53 +304,13 @@ export class LocationTracker {
             });
         }
 
-        if (!map.getLayer(locationAccuracyLayerId)) {
-            map.addLayer({
-                id: locationAccuracyLayerId,
-                type: "fill",
-                source: locationSourceId,
-                filter: ["==", ["get", "kind"], "accuracy"],
-                paint: {
-                    "fill-color": "rgba(111, 242, 189, 0.17)",
-                    "fill-outline-color": "rgba(111, 242, 189, 0.9)"
-                }
-            });
+        if (!map.hasImage(headingImageId)) {
+            map.addImage(headingImageId, createHeadingImage(), { pixelRatio: headingImagePixelRatio });
         }
 
-        if (!map.getLayer(locationHeadingLayerId)) {
-            map.addLayer({
-                id: locationHeadingLayerId,
-                type: "fill",
-                source: locationSourceId,
-                filter: ["==", ["get", "kind"], "heading"],
-                paint: {
-                    "fill-color": [
-                        "match", ["get", "bandIndex"],
-                        0, "rgba(55, 105, 255, 0.72)",
-                        1, "rgba(72, 125, 255, 0.55)",
-                        2, "rgba(95, 150, 255, 0.38)",
-                        3, "rgba(125, 175, 255, 0.24)",
-                        4, "rgba(160, 200, 255, 0.13)",
-                        /* band 5 and fallback */ "rgba(200, 225, 255, 0.05)"
-                    ]
-                }
-            });
-        }
-
-        if (!map.getLayer(locationPointLayerId)) {
-            map.addLayer({
-                id: locationPointLayerId,
-                type: "circle",
-                source: locationSourceId,
-                filter: ["==", ["get", "kind"], "point"],
-                paint: {
-                    "circle-radius": 10,
-                    "circle-color": "rgba(23, 192, 139, 0.96)",
-                    "circle-stroke-color": "#ecfffa",
-                    "circle-stroke-width": 3
-                }
-            });
-        }
+        createLocationLayers().forEach((layer) => {
+            if (!map.getLayer(layer.id)) map.addLayer(layer);
+        });
     }
 
     _syncOverlay() {
@@ -299,58 +333,73 @@ export class LocationTracker {
         this._trackingIdleTimeoutId = null;
     }
 
-    _calculateHeadingFromFixes(currentCoords) {
-        if (!this._previousFix) {
-            return null;
-        }
-
-        const distance = distanceBetween(this._previousFix.lngLat, currentCoords);
-        if (distance < 5) {
-            return null;
-        }
-
-        return bearingBetween(this._previousFix.lngLat, currentCoords);
+    _clearHeading() {
+        window.clearTimeout(this._headingTimeoutId);
+        this._headingTimeoutId = null;
+        this._heading = null;
+        // The next direction is measured from here, not from before the stop.
+        this._setHeadingReference(this._lastLngLat);
+        this._renderLocation();
     }
 
-    _handlePosition(position) {
-        const lngLat = [position.coords.longitude, position.coords.latitude];
-        const firstFix = this._lastLngLat === null;
-        const accuracy = Math.max(position.coords.accuracy || 0, 8);
-        const reportedHeading = Number.isFinite(position.coords.heading)
-            ? normalizeHeading(position.coords.heading)
-            : null;
-        const derivedHeading = this._calculateHeadingFromFixes(lngLat);
-        const speed = Number.isFinite(position.coords.speed) ? position.coords.speed : null;
-        const heading = reportedHeading ?? derivedHeading;
-        const isMoving = (speed !== null && speed > 0.7) || derivedHeading !== null;
-        const accuracyPolygon = createCirclePolygon(lngLat, accuracy);
+    _setHeadingReference(lngLat) {
+        this._headingReference = lngLat;
+        this._headingProgress = 0;
+    }
 
-        const features = [
-            {
-                type: "Feature",
-                properties: { kind: "accuracy" },
-                geometry: { type: "Polygon", coordinates: [accuracyPolygon] }
-            },
-            {
-                type: "Feature",
-                properties: { kind: "point" },
-                geometry: { type: "Point", coordinates: lngLat }
-            }
-        ];
+    // Short steps accumulate: the reference point only advances once 5 m are covered.
+    // Until then, getting further from it keeps an arrow that is already shown.
+    _trackMovement(lngLat) {
+        if (!this._headingReference) this._setHeadingReference(lngLat);
+        const distance = distanceBetween(this._headingReference, lngLat);
 
-        if (heading !== null && isMoving) {
-            for (const { coordinates, bandIndex } of createHeadingConeBands(lngLat, heading, accuracy)) {
-                features.push({
-                    type: "Feature",
-                    properties: { kind: "heading", bandIndex },
-                    geometry: { type: "Polygon", coordinates: [coordinates] }
-                });
+        if (distance >= minHeadingDistanceMeters) {
+            const derivedHeading = bearingBetween(this._headingReference, lngLat);
+            this._setHeadingReference(lngLat);
+            return { derivedHeading, progressed: true };
+        }
+
+        const progressed = distance >= this._headingProgress + minProgressMeters;
+        if (progressed) this._headingProgress = distance;
+        return { derivedHeading: null, progressed };
+    }
+
+    _updateHeading(lngLat, { heading, speed }) {
+        const { derivedHeading, progressed } = this._trackMovement(lngLat);
+        const isMoving = (Number.isFinite(speed) && speed > minMovingSpeed) || derivedHeading !== null;
+        if (!isMoving && !(progressed && this._heading !== null)) return;
+
+        const reportedHeading = isMoving && Number.isFinite(heading) ? normalizeHeading(heading) : null;
+        this._heading = reportedHeading ?? derivedHeading ?? this._heading;
+        window.clearTimeout(this._headingTimeoutId);
+        this._headingTimeoutId = window.setTimeout(() => this._clearHeading(), headingHoldMs);
+    }
+
+    _renderLocation() {
+        const features = [];
+        const addFeature = (properties, type, coordinates) => {
+            features.push({ type: "Feature", properties, geometry: { type, coordinates } });
+        };
+
+        if (this._lastLngLat) {
+            addFeature({ kind: "accuracy" }, "Polygon", [createCirclePolygon(this._lastLngLat, this._lastAccuracy)]);
+            addFeature({ kind: "point" }, "Point", this._lastLngLat);
+            if (this._heading !== null) {
+                addFeature({ kind: "heading", heading: this._heading }, "Point", this._lastLngLat);
             }
         }
 
         this._currentFeatureCollection = { type: "FeatureCollection", features };
         this._syncOverlay();
+    }
+
+    _handlePosition(position) {
+        const lngLat = [position.coords.longitude, position.coords.latitude];
+        const firstFix = this._lastLngLat === null;
         this._lastLngLat = lngLat;
+        this._lastAccuracy = Math.max(position.coords.accuracy || 0, 8);
+        this._updateHeading(lngLat, position.coords);
+        this._renderLocation();
         this._lastElevationFix = {
             latitude: position.coords.latitude,
             longitude: position.coords.longitude,
@@ -364,7 +413,6 @@ export class LocationTracker {
             else this._map.easeTo({ center: lngLat, duration: followDurationMs });
         }
         if (firstFix) this._onStatus("Location shown on map.");
-        this._previousFix = { lngLat, timestamp: position.timestamp };
     }
 
     _handleError(error) {

@@ -28,7 +28,7 @@ Local-first, privacy-first PWA map viewer. No accounts required; optional Pocket
 | Elevation lookup | Open-Meteo Elevation API | Optional online fallback/comparison for favorite elevation |
 | Optional cloud backup | PocketBase JS SDK ^0.27.3 + `https://pb.kanvana.com` | Authenticated favorite backup to `maphop_favourites` |
 | Unit tests | Vitest ^4.1.2 + jsdom ^29.0.1 + fake-indexeddb ^6.2.5 | 111 tests |
-| E2E tests | Playwright ^1.65.1 (Firefox + Chromium) | 32 tests per browser |
+| E2E tests | Playwright ^1.65.1 (Firefox + Chromium) | 38 tests per browser |
 
 ---
 
@@ -75,7 +75,7 @@ src/
 
 tests/
 ├── unit/                   Vitest + jsdom (115 tests across 16 files)
-└── e2e/*.spec.js          Playwright Firefox + Chromium (32 tests each)
+└── e2e/*.spec.js          Playwright Firefox + Chromium (38 tests each)
 
 doc/
 ├── architecture/code-map.md  Module ownership quick-navigation guide
@@ -167,21 +167,27 @@ Eleven built-in providers selectable from the illustrated **Map style** gallery,
 
 Opt-in via the **Location section** (accordion, default closed) in the control menu.
 
-**GeoJSON source** `user-location` with three layers:
+**GeoJSON source** `user-location` with these layers, bottom to top:
 
 | Layer ID | Type | Visual |
 |----------|------|--------|
-| `user-location-accuracy` | Fill | Semi-transparent green accuracy radius circle |
-| `user-location-heading` | Fill | 22° cone, 6-band blue gradient, direction of travel |
-| `user-location-point` | Circle | 10px bright green dot, white border |
+| `user-location-accuracy` | Fill | Faint green accuracy radius circle, in real meters |
+| `user-location-accuracy-outline` | Line | 1.5px green outline of the accuracy circle |
+| `user-location-shadow` | Circle | Soft dark shadow under the dot |
+| `user-location-edge` | Circle | Thin dark outer edge around the dot |
+| `user-location-point` | Circle | 8px-radius Maphop green dot with a 4px white ring |
+| `user-location-heading` | Symbol | Dark arrowhead with a white outline just outside the dot, direction of travel |
 
-**Config:** high accuracy; fresh fixes (maximum age 0 ms); timeout 15,000 ms; 48-point accuracy polygon; 22° heading cone; 15-minute idle auto-stop.
+The dot and arrow keep the same pixel size at every zoom and stay readable on light, dark, and satellite maps. The arrow stays aligned to the direction of travel when the map is rotated. Only the accuracy circle scales with zoom, because it shows GPS uncertainty on the ground.
+
+**Config:** high accuracy; fresh fixes (maximum age 0 ms); timeout 15,000 ms; 48-point accuracy polygon; 10-second heading hold; 15-minute idle auto-stop.
 
 - The first fix centers the map at zoom 18 or the current zoom if closer.
 - In **follow mode**, each GPS update pans to the new fix over 160 ms at the current zoom.
 - Moving the map manually suspends follow and reveals the **Re-center** button at the bottom-left. The location marker continues to update.
 - **Re-center** moves to the latest fix at zoom 18 or closer and resumes follow.
-- Heading cone appears only when moving (>0.7 m/s); derived from GPS `heading` or successive fixes (min 5 m).
+- The direction arrow appears only when moving (speed >0.7 m/s, or at least 5 m covered). It uses the device `heading` when available; otherwise the bearing from a reference point that advances once at least 5 m are covered, even over several fixes.
+- After movement stops, the arrow keeps the last direction for 10 seconds, then disappears and leaves the dot. Without a device speed, each further 1 m from the reference point counts as movement. The next direction is measured from where movement stopped.
 - Auto-stop after 15 minutes of inactivity (no pointer/touch/wheel/key events); toast notification.
 - Tracking stops and overlay hides on `visibilitychange` (hidden) or `pagehide`.
 - Permission denial stops tracking. Temporary unavailability and timeouts show a toast and keep the watch active for the next fix.
@@ -465,7 +471,7 @@ Open URL → map loads (openfreemap default location)
 ### Flow 2: Location Tracking
 ```
 Menu → "Show My Location" ON → browser permission prompt
-  → GPS fix → map zooms to 18 or closer → heading cone when moving
+  → GPS fix → map zooms to 18 or closer → direction arrow when moving
   → 15 min idle → auto-stop + toast
   → OR toggle OFF → stops immediately
 ```
@@ -641,7 +647,7 @@ Glass effect: `backdrop-filter: blur(18px) saturate(140%)`. Shadow: `0 18px 45px
 
 ### Testing
 - **Unit (Vitest + jsdom):** 115 tests across 16 files covering all pure-logic modules. Key decisions: `vi.resetModules()` + `new IDBFactory()` isolates IndexedDB per test; `vi.useFakeTimers()` drives the 15-minute idle timeout; `vi.mock('maplibre-gl')` stubs LngLatBounds for jsdom.
-- **E2E (Playwright, Firefox + Chromium):** 37 tests per browser covering page titles, DOM structure, menu interaction and navigation, plus the add/reload/delete favorite flow, shared location links, base map default/persistence/gallery/style-failure revert, and the Settings export/import round trip. All third-party requests are stubbed. On WSL2/Linux, Chromium needs `playwright install-deps chromium` (for `libnspr4.so`); otherwise run `--project=firefox`.
+- **E2E (Playwright, Firefox + Chromium):** 38 tests per browser covering page titles, DOM structure, menu interaction and navigation, plus the add/reload/delete favorite flow, the location marker, shared location links, base map default/persistence/gallery/style-failure revert, and the Settings export/import round trip. All third-party requests are stubbed. On WSL2/Linux, Chromium needs `playwright install-deps chromium` (for `libnspr4.so`); otherwise run `--project=firefox`.
 
 ### Offline Support
 - Service worker caches app shell for offline launch.
@@ -687,7 +693,7 @@ Glass effect: `backdrop-filter: blur(18px) saturate(140%)`. Shadow: `0 18px 45px
 | Map loads | Default base layer renders within 3s on broadband |
 | Base map switching | All built-in providers, plus optional `outdoors` and `transport` when configured, load or gracefully fall back |
 | Base map preference persists | Last-used restored on reload; falls back to openfreemap when storage unavailable |
-| Location tracking | Accuracy circle, heading cone, and point render on activation |
+| Location tracking | Accuracy circle and dot render on activation; the direction arrow appears when moving; dot and arrow look the same at every zoom |
 | Idle timeout | Tracking stops after 15 minutes of inactivity |
 | Favorites CRUD | Save, list, navigate-to, and delete all work with toast feedback |
 | Favorite elevation | Save includes best-guess elevation when device or Open-Meteo data is available; large disagreements prompt user choice; export/import preserve elevation metadata |

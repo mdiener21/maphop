@@ -67,6 +67,7 @@ This file is the low-context index for the codebase. Use it to find the right mo
 | Location tracker | `tests/unit/location-tracker.test.js` |
 | Basic browser flows | `tests/e2e/app.spec.js` |
 | Favorite add / reload / delete flow | `tests/e2e/favorites.spec.js` |
+| Location dot and direction arrow: constant size across zooms, restored after base map switches | `tests/e2e/location-marker.spec.js` |
 | Shared location link receiver | `tests/e2e/shared-location.spec.js` |
 | Base map default, persistence, gallery and style-failure revert | `tests/e2e/base-map.spec.js` |
 | Base map previews in the production build | `tests/production/base-map.spec.js` |
