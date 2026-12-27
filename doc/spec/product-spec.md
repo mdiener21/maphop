@@ -186,6 +186,7 @@ The dot and arrow keep the same pixel size at every zoom and stay readable on li
 - In **follow mode**, each GPS update pans to the new fix over 160 ms at the current zoom.
 - Moving the map manually suspends follow and reveals the **Re-center** button at the bottom-left. The location marker continues to update.
 - **Re-center** moves to the latest fix at zoom 18 or closer and resumes follow.
+- The dot and arrow are drawn above the calculated route line.
 - The direction arrow appears only when moving (speed >0.7 m/s, or at least 5 m covered). It uses the device `heading` when available; otherwise the bearing from a reference point that advances once at least 5 m are covered, even over several fixes.
 - After movement stops, the arrow keeps the last direction for 10 seconds, then disappears and leaves the dot. Without a device speed, each further 1 m from the reference point counts as movement. The next direction is measured from where movement stopped.
 - Auto-stop after 15 minutes of inactivity (no pointer/touch/wheel/key events); toast notification.

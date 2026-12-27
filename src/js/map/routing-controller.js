@@ -124,7 +124,7 @@ function createPin(number, type) {
     return pin;
 }
 
-export function createRoutingController({ map, maplibregl, apiKey, panel, summary, onMenuClose, onMenuOpen, onStatus }) {
+export function createRoutingController({ map, maplibregl, apiKey, panel, summary, beforeLayerId, onMenuClose, onMenuOpen, onStatus }) {
     let start = null;
     let destination = null;
     let stops = [];
@@ -308,13 +308,15 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
 
     function ensureOverlay() {
         if (!map.getSource(routeSourceId)) map.addSource(routeSourceId, { type: "geojson", data: route });
+        // Keep the route below the location marker. Without that layer, add it on top.
+        const beforeId = map.getLayer(beforeLayerId) ? beforeLayerId : undefined;
         if (!map.getLayer(routeOutlineLayerId)) {
             map.addLayer({ id: routeOutlineLayerId, type: "line", source: routeSourceId,
-                paint: { "line-color": "#ffffff", "line-width": 10, "line-opacity": 0.96 } });
+                paint: { "line-color": "#ffffff", "line-width": 10, "line-opacity": 0.96 } }, beforeId);
         }
         if (!map.getLayer(routeLineLayerId)) {
             map.addLayer({ id: routeLineLayerId, type: "line", source: routeSourceId,
-                paint: { "line-color": "#dc3030", "line-width": 6, "line-opacity": 1 } });
+                paint: { "line-color": "#dc3030", "line-width": 6, "line-opacity": 1 } }, beforeId);
         }
     }
 

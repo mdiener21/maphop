@@ -2,7 +2,8 @@ const trackingIdleTimeoutMs = 15 * 60 * 1000;
 const locationZoom = 18;
 const followDurationMs = 160;
 const locationSourceId = "user-location";
-const locationAccuracyLayerId = "user-location-accuracy";
+// The lowest location layer: insert other overlays before it to keep them below the marker.
+export const locationBottomLayerId = "user-location-accuracy";
 const locationAccuracyOutlineLayerId = "user-location-accuracy-outline";
 const locationShadowLayerId = "user-location-shadow";
 const locationEdgeLayerId = "user-location-edge";
@@ -148,7 +149,7 @@ function createLocationLayers() {
     });
 
     return [
-        layer(locationAccuracyLayerId, "fill", "accuracy", {
+        layer(locationBottomLayerId, "fill", "accuracy", {
             paint: { "fill-color": "#17c08b", "fill-opacity": 0.1 }
         }),
         layer(locationAccuracyOutlineLayerId, "line", "accuracy", {

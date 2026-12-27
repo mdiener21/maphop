@@ -108,12 +108,11 @@ function routeBody(distance = 1200) {
     return { features: [{ geometry: { type: "LineString", coordinates: [[1, 2], [3, 4]] }, properties: { summary: { distance, duration: 540 } } }] };
 }
 
-function startRouting() {
-    const map = makeStyleResetMap();
+function startRouting({ map = makeStyleResetMap(), beforeLayerId } = {}) {
     const panel = makePanel();
     const { maplibregl } = makeMaplibreMocks();
     const summary = makeSummary();
-    const controller = createRoutingController({ map, maplibregl, panel, summary, apiKey: "test", onStatus: vi.fn() });
+    const controller = createRoutingController({ map, maplibregl, panel, summary, beforeLayerId, apiKey: "test", onStatus: vi.fn() });
     controller.open();
     panel.startField.click();
     map.handlers.click({ lngLat: { lng: 1, lat: 2 } });
@@ -352,6 +351,23 @@ describe("routing controller", () => {
         expect(map.source("walking-route").definition.data.features).toHaveLength(1);
         expect(map.addLayer).toHaveBeenCalledTimes(2);
     });
+
+    it.each([[true, "location-bottom"], [false, undefined]])(
+        "draws the route below the location marker when its layers exist: %s",
+        async (locationLayersExist, expectedBeforeId) => {
+            vi.stubGlobal("fetch", vi.fn().mockResolvedValue(routeResponse(1200, 540)));
+            const map = makeStyleResetMap();
+            if (locationLayersExist) map.addLayer({ id: "location-bottom" });
+            map.addLayer.mockClear();
+            startRouting({ map, beforeLayerId: "location-bottom" });
+
+            await vi.waitFor(() => expect(map.addLayer).toHaveBeenCalledTimes(2));
+            expect(map.addLayer.mock.calls.map(([layer, beforeId]) => [layer.id, beforeId])).toEqual([
+                ["walking-route-outline", expectedBeforeId],
+                ["walking-route-line", expectedBeforeId]
+            ]);
+        }
+    );
 
     it("collapses the menu for selection, reopens it, and adds stops in route order", async () => {
         const map = makeMap();
