@@ -9,7 +9,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.route(url => url.protocol === 'https:', async route => {
             const url = new URL(route.request().url());
-            if (url.pathname === '/geocode/search') {
+            if (url.hostname === 'api.heigit.org' && url.pathname === '/pelias/v1/search') {
                 searches += 1;
                 expect(url.searchParams.get('text')).toBe('WU Wien');
                 expect(url.searchParams.get('sources')).toBe('openstreetmap');
