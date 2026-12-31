@@ -1,13 +1,13 @@
 import { setupFavoriteTransfer } from "./favorite-transfer.js";
 import { createFavoriteCloudStore } from "./favorite-cloud-store.js";
+import * as favoriteStore from "./favorite-store.js";
 import {
     getFavoritesForExport,
     importFavorites,
     isFavoritesStorageAvailable,
-    readFavorites,
-    replaceFavorites,
-    updateFavoritePocketBaseId
+    readFavorites
 } from "./favorite-store.js";
+import { syncFavorites } from "./favorite-sync.js";
 import { initializePageShell } from "./page-shell.js";
 
 const exportFavoritesButton = document.getElementById("exportFavoritesButton");
@@ -58,6 +58,28 @@ function setPocketBaseAuthBusy(isBusy) {
     pocketBaseLogoutButton.disabled = isBusy;
 }
 
+async function syncAfterSignIn(userId, deviceId) {
+    const syncUnfinishedMessage = "Favorite sync did not finish. Your local favorites are unchanged. Sign in again to retry.";
+
+    try {
+        const result = await syncFavorites({ cloudStore: favoriteCloudStore, localStore: favoriteStore, userId });
+        if (!result.completed) {
+            return syncUnfinishedMessage;
+        }
+
+        const pendingMessage = result.pendingCount > 0
+            ? ` Kept ${result.pendingCount} favorites that are not backed up yet. They upload at your next sign-in.`
+            : "";
+        return "PocketBase authenticated. Device registered: " + deviceId +
+            `. Uploaded ${result.uploadedCount} local favorites. Synced ${result.syncedCount} remote favorites.` +
+            pendingMessage;
+    } catch {
+        return syncUnfinishedMessage;
+    } finally {
+        await refreshFavoritesCount();
+    }
+}
+
 async function authenticatePocketBase(event) {
     event.preventDefault();
 
@@ -72,21 +94,12 @@ async function authenticatePocketBase(event) {
     setPocketBaseAuthBusy(true);
 
     try {
-        const { deviceId } = await favoriteCloudStore.authenticate(email, password);
-        const favorites = await readFavorites();
-        const syncResult = await favoriteCloudStore.uploadMissingFavorites(favorites, updateFavoritePocketBaseId);
-        const remoteFavorites = await favoriteCloudStore.readFavorites();
-        await replaceFavorites(remoteFavorites);
-        await refreshFavoritesCount();
-        refreshPocketBaseState();
-        setStatus(
-            "PocketBase authenticated. Device registered: " + deviceId +
-            `. Uploaded ${syncResult.uploadedCount} local favorites. Synced ${remoteFavorites.length} remote favorites.`
-        );
+        const { authData, deviceId } = await favoriteCloudStore.authenticate(email, password);
+        setStatus(await syncAfterSignIn(authData.record?.id, deviceId));
     } catch {
-        refreshPocketBaseState();
         setStatus("PocketBase authentication failed.");
     } finally {
+        refreshPocketBaseState();
         pocketBasePasswordInput.value = "";
         setPocketBaseAuthBusy(false);
     }

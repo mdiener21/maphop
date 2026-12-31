@@ -90,6 +90,10 @@ export function createFavoriteCloudStore({
         return client.authStore.isValid;
     }
 
+    function isSignedInAs(userId) {
+        return Boolean(userId) && isAuthenticated() && client.authStore.record?.id === userId;
+    }
+
     async function authenticate(email, password) {
         const authData = await client.collection(userCollectionName).authWithPassword(email, password);
         const deviceId = getOrCreateDeviceId(storage, cryptoApi);
@@ -120,32 +124,9 @@ export function createFavoriteCloudStore({
         return { skipped: false };
     }
 
-    async function uploadMissingFavorites(favorites, markUploaded) {
-        let uploadedCount = 0;
-        let skippedCount = 0;
-
-        for (const favorite of favorites) {
-            if (favorite.pocketBaseId) {
-                skippedCount += 1;
-                continue;
-            }
-
-            const result = await saveFavorite(favorite);
-            if (result.skipped || !result.record?.id) {
-                skippedCount += 1;
-                continue;
-            }
-
-            await markUploaded(favorite.id, result.record.id);
-            uploadedCount += 1;
-        }
-
-        return { uploadedCount, skippedCount };
-    }
-
     async function readFavorites() {
         if (!isAuthenticated()) {
-            return [];
+            throw new Error("Sign in to read remote favorites.");
         }
 
         const records = await client.collection(favoriteCollectionName).getFullList({
@@ -161,9 +142,9 @@ export function createFavoriteCloudStore({
         deleteFavorite,
         getDeviceId,
         isAuthenticated,
+        isSignedInAs,
         logout,
         readFavorites,
-        saveFavorite,
-        uploadMissingFavorites
+        saveFavorite
     };
 }

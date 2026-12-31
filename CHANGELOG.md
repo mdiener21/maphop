@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- Signing in to favorite backup no longer removes favorites you save or import while it syncs, including from another tab, and no longer brings back favorites you delete meanwhile. If you are signed out before the sync ends, your local favorites stay in place and Settings says the sync did not finish.
+
 ### Removed
 
 ## [2.0.34] - 2026-12-31
