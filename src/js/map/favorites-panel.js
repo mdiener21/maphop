@@ -63,6 +63,7 @@ export function createFavoritesPanel({
     favoritesEmpty,
     onStatus,
     onMenuClose,
+    onSelectionStart,
     overlay,
     selectionOverlay,
     cancelSelectionButton,
@@ -294,6 +295,7 @@ export function createFavoritesPanel({
             return;
         }
 
+        onSelectionStart?.();
         restoreFocusElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         selectionActive = true;
         pendingFavoriteCoordinates = null;
@@ -302,6 +304,11 @@ export function createFavoritesPanel({
         favoriteNameForm?.reset();
         onMenuClose();
         onStatus("Move the map, then save the spot under the crosshair.");
+    }
+
+    // Another map selection took over.
+    function cancelSelection() {
+        if (selectionActive) cancelFavoriteFlow();
     }
 
     function confirmFavoriteSelection() {
@@ -431,6 +438,7 @@ export function createFavoritesPanel({
 
     return {
         get isSelecting() { return selectionActive; },
+        cancelSelection,
         loadFavorites,
         startFavoriteSelection,
         promptFavoriteNameAt

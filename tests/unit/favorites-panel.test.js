@@ -40,3 +40,27 @@ describe("createFavoritesPanel Escape handling", () => {
         expect(onStatus).toHaveBeenCalledWith("Favorite not saved.");
     });
 });
+
+describe("createFavoritesPanel map selection ownership", () => {
+    it("announces the crosshair when it starts", () => {
+        const onSelectionStart = vi.fn();
+        const { panel } = createPanel({ onSelectionStart });
+        panel.startFavoriteSelection();
+        expect(onSelectionStart).toHaveBeenCalledOnce();
+        panel.cancelSelection();
+    });
+
+    it("cancels the crosshair for another map selection and is a no-op otherwise", () => {
+        const selectionOverlay = document.createElement("div");
+        const { panel, onStatus } = createPanel({ selectionOverlay });
+        panel.cancelSelection();
+        expect(onStatus).not.toHaveBeenCalled();
+
+        panel.startFavoriteSelection();
+        expect(selectionOverlay.hidden).toBe(false);
+        panel.cancelSelection();
+        expect(panel.isSelecting).toBe(false);
+        expect(selectionOverlay.hidden).toBe(true);
+        expect(onStatus).toHaveBeenLastCalledWith("Favorite not saved.");
+    });
+});
