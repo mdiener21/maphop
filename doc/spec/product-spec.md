@@ -131,7 +131,7 @@ doc/
 
 ### 4.2 Base Map Selection
 
-Eleven built-in providers selectable from the illustrated **Map style** gallery, plus the optional Thunderforest Outdoors and Transport layers when a build-time API key is configured:
+The **Map style** gallery offers eleven built-in maps. Thunderforest Outdoors and Transport are also available when a build-time API key is configured.
 
 | Key | Name | Tile Size | Max Zoom |
 |-----|------|-----------|----------|
@@ -154,7 +154,7 @@ Eleven built-in providers selectable from the illustrated **Map style** gallery,
 - Switching triggers a 12-second style-load timeout; failure reverts to the previous layer and shows an error toast.
 - Menu button disabled during style loading. The previous choice stays checked, the pending choice shows a loading indicator, and further activations are ignored until the switch or rollback finishes.
 - The main menu shows the active map's name under **Map style**.
-- Each option shows a decorative preview of the same fictional valley from a local SVG sprite (`src/images/base-map-previews.svg`). Browsing the gallery sends no requests to inactive providers, and names remain readable if the sprite is missing.
+- Each option shows a local screenshot from `src/images/base-map-previews/`. The maps show Viktring (46.58955° N, 14.26922° E) at zoom 14, except for USGS Topo (Boulder) and SWISSIMAGE (Bern). Preview credits appear below the gallery. Browsing sends no requests to inactive providers, and names remain readable if an image is missing.
 - The gallery uses two columns from 300 CSS pixels of available width and compact rows below that.
 - Regional maps name their coverage and remain selectable everywhere. Selecting one keeps the camera position and never requests the device location.
 - The BKG TopPlusOpen credit shows the year of the last successful BKG tile load.
@@ -592,7 +592,7 @@ Glass effect: `backdrop-filter: blur(18px) saturate(140%)`. Shadow: `0 18px 45px
 | Favorite share button | 38×38px icon | Native share or clipboard copy |
 | Show on Map toggle | Full-width row, Favorites section | Animated pill; `data-state`; persists to localStorage |
 | Favorites pin | Map symbol layer | Green teardrop SVG; popup on hover |
-| Layer option | Illustrated card, two columns; compact full-width row below 300px of gallery width; min 48px high | Radio-style; mint outline and check mark when selected; separate focus outline and loading indicator |
+| Layer option | Two columns of map screenshots, compact full-width rows below 300px of gallery width, min 48px high | Radio-style with mint outline and check mark when selected, separate focus outline and loading indicator |
 | Section toggle | Full-width header | Chevron rotates 180° on expand; Location (default closed), Favorites, Maps |
 | Status toast | 280px, bottom-center | Auto-hides 2.8s, slide-up animation; `aria-live="polite"` |
 | Attribution widget | Bottom-right (8px, 8px) | `©` button + collapsible glass panel; outside click closes |

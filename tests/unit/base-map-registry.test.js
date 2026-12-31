@@ -13,6 +13,7 @@ describe("createBaseMapConfigs", () => {
         for (const button of buttons) {
             const name = button.textContent.trim().replace(/\s+/g, " ");
             expect(name).toBe(allMaps[button.dataset.layerKey].label);
+            expect(button.querySelector("img").getAttribute("src")).toBe(`./images/base-map-previews/${button.dataset.layerKey}.webp`);
         }
     });
 

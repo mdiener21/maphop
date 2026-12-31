@@ -46,7 +46,7 @@ Maphop is a lightweight map viewer you open in any modern browser. It gives you:
 - **Zero setup** — visit [maphop.eu](https://maphop.eu) and the map opens instantly.
 - **Complete privacy** — your saved locations live in your browser's IndexedDB only; nothing is sent to a server.
 - **Offline support** — a service worker caches the app shell so it loads even without a network connection.
-- **Multiple map styles** — compare illustrated previews of 11 built-in maps, with optional Thunderforest Outdoors and Transport support for self-hosted deployments.
+- **Multiple map styles** — compare screenshots of 11 built-in maps, with optional Thunderforest Outdoors and Transport support for self-hosted deployments.
 
 ---
 
@@ -204,6 +204,12 @@ Matches depend on ORS's indexed data and ranking. Live verification on 2026-11-0
 Use the × button in the search field to clear the query, results, and map pin. Deleting the entire query also removes the pin. Clearing cancels any pending search and leaves the current map view in place.
 
 Click or tap the map to inspect up to three nearby OSM places within about 100 metres. A bottom panel styled like the routing summary shows their names, addresses, and available distances, without moving the map. Close or Clear removes the panel and pin. Each new click replaces the previous lookup; route/favorite selection and existing markers retain their own click actions. Clicked coordinates are sent to openrouteservice only for these explicit lookups and are not saved as search history.
+
+### Refreshing map previews
+
+Run `node scripts/capture-map-previews.js` with Playwright Chromium installed to capture all configured styles. To refresh specific styles, pass their keys, for example `node scripts/capture-map-previews.js osm swissimage`. This manual step contacts the live map providers. The app and tests use the saved previews.
+
+Review the 400 × 176 WebP files in the printed `.playwright/` folder before copying them into `src/images/base-map-previews/`. Check the preview credits in `src/index.html`, including the BKG capture year, when replacing images.
 
 ### Running Tests
 
