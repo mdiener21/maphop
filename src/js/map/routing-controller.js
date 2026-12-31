@@ -8,6 +8,7 @@ const routeSourceId = "walking-route";
 const routeOutlineLayerId = "walking-route-outline";
 const routeLineLayerId = "walking-route-line";
 const fitMarginPx = 40;
+const selectionPrompt = "Tap a location on the map.";
 
 // Slope-aware on-device timings (ORS ignores slope). `estimate` returns seconds, or null
 // when ORS returned no usable elevation, in which case the ORS estimate is shown instead.
@@ -124,7 +125,7 @@ function createPin(number, type) {
     return pin;
 }
 
-export function createRoutingController({ map, maplibregl, apiKey, panel, summary, beforeLayerId, onMenuClose, onMenuOpen, onStatus }) {
+export function createRoutingController({ map, maplibregl, apiKey, panel, summary, beforeLayerId, onMenuClose, onMenuOpen, onSelectionStart, onStatus }) {
     let start = null;
     let destination = null;
     let stops = [];
@@ -448,9 +449,17 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
             panel.status.textContent = "Select a start location first.";
             return;
         }
+        onSelectionStart?.();
         selection = type;
-        panel.status.textContent = "Tap a location on the map.";
+        panel.status.textContent = selectionPrompt;
         onMenuClose?.();
+    }
+
+    // Another map selection took over: drop the pick, keep the points and route already set.
+    function cancelSelection() {
+        if (!selection) return;
+        selection = null;
+        if (panel.status.textContent === selectionPrompt) panel.status.textContent = "";
     }
 
     function onMapClick(event) {
@@ -551,7 +560,7 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
     panel.clearButton.addEventListener("click", clear);
     panel.closeButton.addEventListener("click", close);
     return {
-        clear, close, ensureAfterStyleLoad: syncRoute, open, setPoint,
+        cancelSelection, clear, close, ensureAfterStyleLoad: syncRoute, open, setPoint,
         get hasStart() { return start !== null; },
         get isSelecting() { return active && selection !== null; }
     };

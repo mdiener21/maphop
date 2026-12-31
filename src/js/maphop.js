@@ -142,6 +142,8 @@ const routingController = createRoutingController({
         menuController.setSectionExpanded(dom.routingSectionToggle, true);
         routingController.open();
     }),
+    // Only one map selection owns the next tap; see favoritesPanel below.
+    onSelectionStart: () => favoritesPanel.cancelSelection(),
     onStatus: setStatus
 });
 
@@ -151,6 +153,7 @@ const favoritesPanel = createFavoritesPanel({
     favoritesEmpty: dom.favoritesEmpty,
     onStatus: setStatus,
     onMenuClose: () => menuController.setOpen(false),
+    onSelectionStart: () => routingController.cancelSelection(),
     overlay: favoritesOverlay,
     selectionOverlay: dom.favoriteSelectionOverlay,
     cancelSelectionButton: dom.cancelFavoriteSelectionButton,

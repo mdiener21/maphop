@@ -179,3 +179,45 @@ for (const width of [390, 1280]) {
         expect(errors).toEqual([]);
     });
 }
+
+test('route picks and the favorite crosshair replace each other', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 844 });
+    const requests = [];
+    await stubThirdPartyNetwork(page);
+    await page.route('https://api.heigit.org/**', async route => {
+        requests.push(new URL(route.request().url()).pathname);
+        await route.fulfill({ json: { features: [] } });
+    });
+
+    await page.goto('/');
+    const canvas = page.locator('.maplibregl-canvas');
+    const overlay = page.locator('#favoriteSelectionOverlay');
+    await expect(canvas).toBeVisible();
+    await page.locator('#layerMenuButton').click();
+    await page.locator('#routingSectionToggle').click();
+    await page.locator('#routeStartButton').click();
+    await canvas.click({ position: { x: 450, y: 200 } });
+    await expect(page.locator('#routeStartButton')).toHaveText('Change start on map');
+    await page.locator('#routeDestinationButton').click();
+
+    // Add Favorite takes over from the unfinished destination pick.
+    await page.locator('#layerMenuButton').click();
+    await page.locator('#menuBackButton').click();
+    await page.locator('#favoritesSectionToggle').click();
+    await page.locator('#saveFavoriteButton').click();
+    await expect(overlay).toBeVisible();
+    await canvas.click({ position: { x: 450, y: 120 } });
+    await expect(page.locator('.route-pin')).toHaveCount(1);
+    await expect(page.locator('#routeDestinationButton')).toHaveText('Select destination on map');
+    await expect(page.locator('#routeStatus')).toHaveText('');
+
+    // A route pick takes over from the crosshair.
+    await page.locator('#layerMenuButton').click();
+    await page.locator('#routingSectionToggle').click();
+    await page.locator('#routeDestinationButton').click();
+    await expect(overlay).toBeHidden();
+    expect(requests).toEqual([]);
+    await canvas.click({ position: { x: 450, y: 120 } });
+    await expect(page.locator('.route-pin')).toHaveCount(2);
+    await expect.poll(() => requests).toEqual(['/openrouteservice/v2/directions/foot-hiking/geojson']);
+});
