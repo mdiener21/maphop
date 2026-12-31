@@ -34,6 +34,15 @@ beforeEach(() => {
 });
 
 describe("createMenuController", () => {
+    it("reports whether the menu is open", () => {
+        const { controller } = makeController();
+        expect(controller.isOpen).toBe(false);
+        controller.setOpen(true);
+        expect(controller.isOpen).toBe(true);
+        controller.close();
+        expect(controller.isOpen).toBe(false);
+    });
+
     it("setOpen syncs the shell class and button aria state", () => {
         const { controller, menuShell, layerMenuButton } = makeController();
 

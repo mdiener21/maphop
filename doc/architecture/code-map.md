@@ -9,7 +9,7 @@ This file is the low-context index for the codebase. Use it to find the right mo
 | Map page | `src/js/maphop.js` | Thin bootstrap for the live map view |
 | Settings page | `src/js/settings.js` | Favorites import/export page wiring |
 | Legal page | `src/js/impressum.js` | Legal page interactions |
-| Shared shell | `src/js/page-shell.js` | Cross-page title and version label wiring |
+| Shared shell | `src/js/page-shell.js` | Cross-page title, version label and service worker wiring |
 
 ## Map Page Ownership
 
@@ -32,7 +32,9 @@ This file is the low-context index for the codebase. Use it to find the right mo
 | Mountain-bike riding-time calculator (pure `estimateRidingDuration`) used by `routing-controller.js` (duration choice for the sheet and panel) | `src/js/map/riding-time.js` |
 | Map-page DOM element lookup | `src/js/map/dom.js` |
 | Status toast behavior | `src/js/map/status-toast.js` |
-| Service worker registration gate | `src/js/map/service-worker.js` |
+| Service worker registration gate | `src/js/service-worker.js`, called by `maphop.js` and `page-shell.js` |
+| Web app manifest and its icons | `src/public/manifest.webmanifest`, `src/public/images/` |
+| Offline app shell: install cache, updates, offline fallback | `src/public/sw.js`; its file list and cache version are filled in at build time by `scripts/offline-shell-plugin.js` |
 | Geolocation state, follow mode, idle timeout, and overlay drawing | `src/js/location-tracker.js` |
 | Favorite elevation selection from device/Open-Meteo data | `src/js/favorite-elevation.js` |
 | PocketBase favorite backup and device ID registration | `src/js/favorite-cloud-store.js` |
@@ -41,10 +43,11 @@ This file is the low-context index for the codebase. Use it to find the right mo
 
 | Concern | Module |
 |--------|--------|
-| IndexedDB favorites CRUD | `src/js/favorite-store.js` |
+| IndexedDB favorites CRUD and reconciliation with the remote list | `src/js/favorite-store.js` |
 | Favorites JSON export/import validation | `src/js/favorite-transfer.js` |
 | Favorite elevation lookup and source-choice rules | `src/js/favorite-elevation.js` |
 | PocketBase auth, device ID, and favorite backup payloads | `src/js/favorite-cloud-store.js` |
+| Favorite sync at sign-in: upload, signed-in user checks, cleanup of abandoned uploads | `src/js/favorite-sync.js` |
 
 ## Tests
 
@@ -56,6 +59,7 @@ This file is the low-context index for the codebase. Use it to find the right mo
 | Menu controller | `tests/unit/menu-controller.test.js` |
 | Place search controller | `tests/unit/place-search-controller.test.js` |
 | Nearby-place panel and route/favorite click guards in a real browser | `tests/production/nearby-places.spec.js` |
+| First offline launch and updates with the real service worker | `tests/production/offline.spec.js` |
 | Routing controller and Route Summary Sheet (behaviour through `createRoutingController`) | `tests/unit/routing-controller.test.js` |
 | Route Summary Sheet module (`destroy()`) | `tests/unit/route-summary-sheet.test.js` |
 | Terrain controller | `tests/unit/terrain-controller.test.js` |
@@ -64,6 +68,7 @@ This file is the low-context index for the codebase. Use it to find the right mo
 | Favorites transfer | `tests/unit/favorite-transfer.test.js` |
 | Favorite elevation | `tests/unit/favorite-elevation.test.js` |
 | Favorite PocketBase backup | `tests/unit/favorite-cloud-store.test.js` |
+| Favorite sync at sign-in | `tests/unit/favorite-sync.test.js`, `tests/e2e/settings-sync.spec.js` |
 | Location tracker | `tests/unit/location-tracker.test.js` |
 | Basic browser flows | `tests/e2e/app.spec.js` |
 | Favorite add / reload / delete flow | `tests/e2e/favorites.spec.js` |

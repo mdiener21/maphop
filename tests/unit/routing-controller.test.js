@@ -67,6 +67,7 @@ function makeMap() {
         getLayer: vi.fn(() => null),
         addSource: vi.fn((id, definition) => { sources.set(id, { ...source, definition }); }),
         addLayer: vi.fn(),
+        getStyle: () => ({}),
         fitBounds: vi.fn(),
         handlers,
         source
@@ -84,6 +85,7 @@ function makeStyleResetMap() {
         addSource: vi.fn((id, definition) => {
             sources.set(id, { definition, setData: vi.fn() });
         }),
+        getStyle: () => ({}),
         addLayer: vi.fn((definition) => { layers.set(definition.id, definition); }),
         fitBounds: vi.fn(),
         handlers,
@@ -108,17 +110,24 @@ function routeBody(distance = 1200) {
     return { features: [{ geometry: { type: "LineString", coordinates: [[1, 2], [3, 4]] }, properties: { summary: { distance, duration: 540 } } }] };
 }
 
-function startRouting({ map = makeStyleResetMap(), beforeLayerId } = {}) {
+function startRouting({ map = makeStyleResetMap(), beforeLayerId, onStatus = vi.fn(), isMenuOpen, onMenuOpen } = {}) {
     const panel = makePanel();
-    const { maplibregl } = makeMaplibreMocks();
+    const { marker, maplibregl } = makeMaplibreMocks();
     const summary = makeSummary();
-    const controller = createRoutingController({ map, maplibregl, panel, summary, beforeLayerId, apiKey: "test", onStatus: vi.fn() });
+    const controller = createRoutingController({ map, maplibregl, panel, summary, beforeLayerId, apiKey: "test", onStatus, isMenuOpen, onMenuOpen });
     controller.open();
     panel.startField.click();
     map.handlers.click({ lngLat: { lng: 1, lat: 2 } });
     panel.destinationField.click();
     map.handlers.click({ lngLat: { lng: 3, lat: 4 } });
-    return { map, panel, controller, summary };
+    return { map, panel, controller, summary, marker, maplibregl, onStatus };
+}
+
+const routeFailure = "Could not calculate a route. Please try again.";
+const routeOffline = "Routing needs an internet connection.";
+
+function toasts(onStatus, message) {
+    return onStatus.mock.calls.filter(([text]) => text === message).length;
 }
 
 // Let all continuations of controlled request/location completions finish.
@@ -1018,4 +1027,274 @@ describe("routing controller", () => {
         expect(fetch).toHaveBeenCalledOnce();
     });
 
+    describe("result validation", () => {
+        const line = { type: "LineString", coordinates: [[1, 2], [3, 4]] };
+        const totals = { summary: { distance: 1200, duration: 540 } };
+
+        it.each([
+            ["no route", undefined],
+            ["no geometry", { properties: totals }],
+            ["another geometry type", { geometry: { type: "Point", coordinates: [1, 2] }, properties: totals }],
+            ["an empty line", { geometry: { type: "LineString", coordinates: [] }, properties: totals }],
+            ["a single position", { geometry: { type: "LineString", coordinates: [[1, 2]] }, properties: totals }],
+            ["missing coordinates", { geometry: { type: "LineString" }, properties: totals }],
+            ["a non-numeric position", { geometry: { type: "LineString", coordinates: [[1, 2], [null, "4"]] }, properties: totals }],
+            ["an out-of-range position", { geometry: { type: "LineString", coordinates: [[1, 2], [3, 91]] }, properties: totals }],
+            ["an empty part in a multi-line", { geometry: { type: "MultiLineString", coordinates: [[[1, 2], [3, 4]], []] }, properties: totals }],
+            ["no properties", { geometry: line }],
+            ["no totals", { geometry: line, properties: {} }],
+            ["no distance", { geometry: line, properties: { summary: { duration: 540 } } }],
+            ["no duration", { geometry: line, properties: { summary: { distance: 1200 } } }],
+            ["a text distance", { geometry: line, properties: { summary: { distance: "1200", duration: 540 } } }],
+            ["a negative duration", { geometry: line, properties: { summary: { distance: 1200, duration: -1 } } }]
+        ])("rejects a response with %s before anything is drawn or shown", async (_, feature) => {
+            vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: feature ? [feature] : [] }) }));
+            const { map, panel, controller, summary, marker, maplibregl } = startRouting();
+            await settle();
+
+            expect(panel.status.textContent).toBe(routeFailure);
+            const pins = maplibregl.Marker.mock.calls.length;
+            const removedPins = marker.remove.mock.calls.length;
+            expect(pins - removedPins).toBe(2);
+
+            map.resetStyle();
+            controller.ensureAfterStyleLoad();
+            controller.open();
+            expect(map.addSource).not.toHaveBeenCalled();
+            expect(map.fitBounds).not.toHaveBeenCalled();
+            expect(panel.distance.hidden).toBe(true);
+            expect(panel.duration.hidden).toBe(true);
+            expect(panel.roundTrip.hidden).toBe(true);
+            expect(summary.root.hidden).toBe(true);
+            expect(panel.pointsList.children).toHaveLength(2);
+        });
+
+        it.each([
+            ["zero distance and duration", { geometry: { type: "LineString", coordinates: [[1, 2], [1, 2]] }, properties: { summary: { distance: 0, duration: 0 } } }, "0 m"],
+            ["a multi-line without elevation or segments", { geometry: { type: "MultiLineString", coordinates: [[[1, 2], [2, 3]], [[2, 3], [3, 4]]] }, properties: totals }, "1.2 km"]
+        ])("accepts a route with %s", async (_, feature, distance) => {
+            vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [feature] }) }));
+            const { map, panel, summary } = startRouting();
+            await settle();
+
+            expect(panel.status.textContent).toBe("");
+            expect(map.source("walking-route").definition.data.features).toEqual([feature]);
+            expect(panel.distance.textContent).toBe(`Distance: ${distance}`);
+            expect(summary.root.hidden).toBe(false);
+            expect(summary.distance.textContent).toBe(distance);
+        });
+    });
+
+    it("accepts a route that arrives while the map style loads and draws it when the style is ready", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => routeBody() }));
+        const map = makeStyleResetMap();
+        const addSource = map.addSource.getMockImplementation();
+        const getStyle = map.getStyle;
+        map.getStyle = () => undefined;
+        map.isStyleLoaded = () => false;
+        map.addSource.mockImplementation(() => { throw new Error("Style is not done loading."); });
+        const { panel, controller, summary } = startRouting({ map });
+        await settle();
+        expect(panel.status.textContent).toBe("");
+        expect(summary.root.hidden).toBe(false);
+        expect(() => controller.open()).not.toThrow();
+
+        map.getStyle = getStyle;
+        map.addSource.mockImplementation(addSource);
+        controller.ensureAfterStyleLoad();
+        expect(map.source("walking-route").definition.data.features).toHaveLength(1);
+        expect(fetch).toHaveBeenCalledOnce();
+    });
+
+    it("draws a route on a ready style while its tiles are still loading", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => routeBody() }));
+        const map = makeStyleResetMap();
+        map.isStyleLoaded = () => false;
+        const { summary } = startRouting({ map });
+        await settle();
+        expect(map.source("walking-route").definition.data.features).toHaveLength(1);
+        expect(summary.root.hidden).toBe(false);
+    });
+
+    it("keeps a location lookup started during a calculation that then fails", async () => {
+        const pending = deferred();
+        const lookups = [];
+        vi.stubGlobal("navigator", { onLine: true, geolocation: { getCurrentPosition: (success) => lookups.push(success) } });
+        vi.stubGlobal("fetch", vi.fn().mockImplementationOnce(() => pending.promise)
+            .mockResolvedValue({ ok: true, json: async () => routeBody() }));
+        const { panel } = startRouting();
+        panel.currentLocationButton.click();
+        pending.reject(new Error("offline"));
+        await settle();
+        lookups[0]({ coords: { longitude: 11, latitude: 12 } });
+        await settle();
+        expect(JSON.parse(fetch.mock.calls.at(-1)[1].body).coordinates).toEqual([[11, 12], [3, 4]]);
+    });
+
+    it("keeps no route when drawing it fails", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => routeBody() }));
+        const map = makeStyleResetMap();
+        const addLayer = map.addLayer.getMockImplementation();
+        map.isStyleLoaded = () => false;
+        map.addLayer.mockImplementation(() => { throw new Error("drawing failed"); });
+        const { panel, controller, summary } = startRouting({ map });
+        await settle();
+        expect(panel.status.textContent).toBe(routeFailure);
+
+        map.addLayer.mockImplementation(addLayer);
+        map.resetStyle();
+        controller.ensureAfterStyleLoad();
+        controller.open();
+        expect(map.source("walking-route")).toBeUndefined();
+        expect(summary.root.hidden).toBe(true);
+        expect(panel.distance.hidden).toBe(true);
+        expect(panel.pointsList.children).toHaveLength(2);
+    });
+
+    describe("failures while the menu is closed", () => {
+        const failed = { ok: false, json: async () => ({}) };
+        const success = () => ({ ok: true, json: async () => routeBody() });
+        const dragPin = (marker) => {
+            marker.getLngLat = () => ({ lng: 5, lat: 6 });
+            marker.on.mock.calls.at(-1)[1]();
+        };
+
+        async function setupRoute({ menuOpen = false } = {}) {
+            const menu = { open: menuOpen };
+            const request = vi.fn().mockImplementation(async () => success());
+            vi.stubGlobal("fetch", request);
+            const connection = { onLine: true };
+            vi.stubGlobal("navigator", connection);
+            const routing = startRouting({ isMenuOpen: () => menu.open });
+            await settle();
+            expect(routing.summary.root.hidden).toBe(false);
+            routing.onStatus.mockClear();
+            return { ...routing, menu, request, connection };
+        }
+
+        const triggers = {
+            "map pick": ({ panel, map }) => {
+                panel.destinationField.click();
+                map.handlers.click({ lngLat: { lng: 7, lat: 8 } });
+            },
+            "nearby shortcut": ({ controller }) => controller.setPoint("destination", [7, 8]),
+            "point drag": ({ marker }) => dragPin(marker),
+            "summary reversal": ({ summary }) => summary.reverseButton.click()
+        };
+
+        for (const [name, trigger] of Object.entries(triggers)) {
+            it(`shows one toast when a ${name} fails`, async () => {
+                const routing = await setupRoute();
+                routing.request.mockResolvedValue(failed);
+                trigger(routing);
+                await settle();
+                await settle();
+                expect(toasts(routing.onStatus, routeFailure)).toBe(1);
+                expect(routing.panel.status.textContent).toBe(routeFailure);
+                expect(routing.panel.pointsList.children).toHaveLength(2);
+                expect(routing.map.source("walking-route").setData.mock.calls.at(-1)[0].features).toEqual([]);
+            });
+
+            it(`shows one toast when a ${name} happens offline`, async () => {
+                const routing = await setupRoute();
+                routing.connection.onLine = false;
+                trigger(routing);
+                await settle();
+                expect(toasts(routing.onStatus, routeOffline)).toBe(1);
+                expect(routing.panel.status.textContent).toBe(routeOffline);
+                expect(routing.request).toHaveBeenCalledOnce();
+            });
+        }
+
+        it("keeps the failure in the panel only while the menu is open", async () => {
+            const { panel, request, onStatus } = await setupRoute({ menuOpen: true });
+            request.mockResolvedValue(failed);
+            panel.profile.dispatchEvent(new Event("change"));
+            await settle();
+            await settle();
+            expect(panel.status.textContent).toBe(routeFailure);
+            expect(onStatus).not.toHaveBeenCalled();
+        });
+
+        it("shows the toast when the tap that failed offline also closes the menu", async () => {
+            const { marker, menu, connection, onStatus } = await setupRoute({ menuOpen: true });
+            connection.onLine = false;
+            dragPin(marker);
+            menu.open = false;
+            await settle();
+            expect(toasts(onStatus, routeOffline)).toBe(1);
+        });
+
+        it("does not repeat the offline toast when the menu reopens after a start pick", async () => {
+            const { panel, map, controller, connection, onStatus } = await setupRoute();
+            connection.onLine = false;
+            panel.startField.click();
+            map.handlers.click({ lngLat: { lng: 5, lat: 6 } });
+            await settle();
+            controller.open();
+            expect(toasts(onStatus, routeOffline)).toBe(1);
+            expect(panel.status.textContent).toBe(routeOffline);
+        });
+
+        it("shows no toast for a superseded or cleared calculation", async () => {
+            const { request, connection, controller, summary, onStatus } = await setupRoute();
+            const superseded = deferred();
+            request.mockImplementationOnce(() => superseded.promise);
+            controller.setPoint("destination", [7, 8]);
+            controller.setPoint("destination", [9, 10]);
+            superseded.reject(new Error("late failure"));
+            await settle();
+            expect(summary.root.hidden).toBe(false);
+
+            connection.onLine = false;
+            controller.setPoint("destination", [7, 8]);
+            controller.clear();
+            await settle();
+            expect(onStatus).not.toHaveBeenCalled();
+        });
+    });
+
+    it.each(["start", "destination", "stop"])("cancels an unfinished %s pick without losing the route", async (type) => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => routeBody() }));
+        const { map, panel, controller, summary } = startRouting();
+        await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
+        ({ start: panel.startField, destination: panel.destinationField, stop: panel.addStopButton })[type].click();
+        expect(panel.status.textContent).toBe("Tap a location on the map.");
+
+        controller.cancelSelection();
+        map.handlers.click({ lngLat: { lng: 9, lat: 9 } });
+        await settle();
+
+        expect(controller.isSelecting).toBe(false);
+        expect(panel.status.textContent).toBe("");
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(panel.pointsList.children).toHaveLength(2);
+        expect(summary.root.hidden).toBe(false);
+    });
+
+    it("keeps an unrelated routing status when a pick is cancelled", () => {
+        vi.stubGlobal("navigator", { onLine: true, geolocation: { getCurrentPosition: vi.fn() } });
+        const panel = makePanel();
+        const controller = createRoutingController({ map: makeMap(), ...makeMaplibreMocks(), panel, apiKey: "test", onStatus: vi.fn() });
+        controller.open();
+        panel.startField.click();
+        panel.currentLocationButton.click();
+        controller.cancelSelection();
+        expect(panel.status.textContent).toBe("Requesting your current location…");
+    });
+
+    it("announces a route pick only when it begins", () => {
+        const panel = makePanel();
+        const map = makeMap();
+        const onSelectionStart = vi.fn();
+        const controller = createRoutingController({ map, ...makeMaplibreMocks(), panel, apiKey: "", onStatus: vi.fn(), onSelectionStart });
+        controller.open();
+        panel.destinationField.click();
+        expect(onSelectionStart).not.toHaveBeenCalled();
+        panel.startField.click();
+        expect(onSelectionStart).toHaveBeenCalledOnce();
+        map.handlers.click({ lngLat: { lng: 1, lat: 2 } });
+        panel.destinationField.click();
+        expect(onSelectionStart).toHaveBeenCalledTimes(2);
+    });
 });

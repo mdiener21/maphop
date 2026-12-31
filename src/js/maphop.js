@@ -15,7 +15,7 @@ import { createInstallPromptController } from "./map/install-prompt-controller.j
 import { createMenuController } from "./map/menu-controller.js";
 import { createPlaceSearchController } from "./map/place-search-controller.js";
 import { createRoutingController } from "./map/routing-controller.js";
-import { registerScopedServiceWorker } from "./map/service-worker.js";
+import { registerScopedServiceWorker } from "./service-worker.js";
 import { parseSharedLocationFromUrl } from "./map/share-location.js";
 import { createStatusToast } from "./map/status-toast.js";
 import { createTerrainController } from "./map/terrain-controller.js";
@@ -136,12 +136,15 @@ const routingController = createRoutingController({
     panel: dom.routingPanel,
     summary: dom.routeSummary,
     beforeLayerId: locationBottomLayerId,
+    isMenuOpen: () => menuController.isOpen,
     onMenuClose: () => menuController.setOpen(false),
     onMenuOpen: () => window.setTimeout(() => {
         menuController.setOpen(true);
         menuController.setSectionExpanded(dom.routingSectionToggle, true);
         routingController.open();
     }),
+    // Only one map selection owns the next tap; see favoritesPanel below.
+    onSelectionStart: () => favoritesPanel.cancelSelection(),
     onStatus: setStatus
 });
 
@@ -151,6 +154,7 @@ const favoritesPanel = createFavoritesPanel({
     favoritesEmpty: dom.favoritesEmpty,
     onStatus: setStatus,
     onMenuClose: () => menuController.setOpen(false),
+    onSelectionStart: () => routingController.cancelSelection(),
     overlay: favoritesOverlay,
     selectionOverlay: dom.favoriteSelectionOverlay,
     cancelSelectionButton: dom.cancelFavoriteSelectionButton,
@@ -327,12 +331,15 @@ dom.addSharedToFavoritesButton?.addEventListener("click", () => {
     });
 });
 
+// Saved places must be listed even if the map style never loads; the overlay keeps
+// them and draws their pins once the style is ready.
+favoritesPanel.loadFavorites();
+
 map.on("load", () => {
     restoreMapOverlays();
     favoritesOverlay.initToggleButton(dom.showFavoritesOnMapButton, dom.showFavoritesOnMapLabel);
     baseLayerController.updateLayerOptionState();
     refreshAttribution();
-    favoritesPanel.loadFavorites();
 
     if (sharedLocation) {
         const blobUrl = createPinImageData();

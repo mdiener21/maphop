@@ -6,6 +6,17 @@ test.describe('Map page', () => {
         await expect(page).toHaveTitle('Maphop Map');
     });
 
+    test('links a manifest whose icons all load', async ({ page }) => {
+        await page.goto('/');
+        const manifestUrl = await page.locator('link[rel="manifest"]').evaluate(link => link.href);
+        const manifest = await (await page.request.get(manifestUrl)).json();
+        expect(manifest.icons.length).toBeGreaterThan(0);
+        for (const { src } of manifest.icons) {
+            const response = await page.request.get(new URL(src, manifestUrl).href);
+            expect(response.headers()['content-type'], src).toBe('image/png');
+        }
+    });
+
     test('renders the map container', async ({ page }) => {
         await page.goto('/');
         await expect(page.locator('#map')).toBeAttached();
