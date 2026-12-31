@@ -116,6 +116,7 @@ async function writeFavorites(work) {
 
         transaction.oncomplete = () => resolve();
         transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
 
         work(store);
     });
@@ -144,7 +145,17 @@ export async function getFavoritesForExport() {
 }
 
 export async function saveFavorite(favorite) {
-    await writeFavorites((store) => store.add(createFavoriteRecord(favorite)));
+    const record = createFavoriteRecord(favorite);
+
+    await writeFavorites((store) => {
+        // A sync in another tab may already have stored this backed-up favorite.
+        const request = store.getAll();
+        request.onsuccess = () => {
+            if (!record.pocketBaseId || !request.result.some((row) => row.pocketBaseId === record.pocketBaseId)) {
+                store.add(record);
+            }
+        };
+    });
 }
 
 export async function updateFavoritePocketBaseId(id, pocketBaseId) {
@@ -158,11 +169,48 @@ export async function updateFavoritePocketBaseId(id, pocketBaseId) {
     });
 }
 
-export async function replaceFavorites(favorites) {
+// Makes local rows match the remote list in one transaction, comparing against the rows
+// present at that moment. `knownPocketBaseIds` are the IDs that were local before the
+// list was requested. Matched rows keep their local ID, which open pages use to delete.
+// Resolves with null, changing nothing, if `canReplace()` is false.
+export async function reconcileFavorites(remoteFavorites, { knownPocketBaseIds, canReplace }) {
+    let result = null;
+
     await writeFavorites((store) => {
-        store.clear();
-        favorites.forEach((favorite) => store.add(createFavoriteRecord(favorite)));
+        const request = store.getAll();
+        request.onsuccess = () => {
+            if (!canReplace()) {
+                return;
+            }
+
+            const unmatchedRemote = new Map(remoteFavorites.map((favorite) => [favorite.pocketBaseId, favorite]));
+            const locallyDeletedIds = [];
+            let pendingCount = 0;
+
+            request.result.forEach(({ id, pocketBaseId }) => {
+                if (!pocketBaseId) {
+                    pendingCount += 1;
+                } else if (unmatchedRemote.has(pocketBaseId)) {
+                    store.put({ ...createFavoriteRecord(unmatchedRemote.get(pocketBaseId)), id });
+                    unmatchedRemote.delete(pocketBaseId);
+                } else if (knownPocketBaseIds.has(pocketBaseId)) {
+                    store.delete(id);
+                }
+            });
+
+            unmatchedRemote.forEach((favorite, pocketBaseId) => {
+                if (knownPocketBaseIds.has(pocketBaseId)) {
+                    locallyDeletedIds.push(pocketBaseId);
+                } else {
+                    store.add(createFavoriteRecord(favorite));
+                }
+            });
+
+            result = { locallyDeletedIds, pendingCount };
+        };
     });
+
+    return result;
 }
 
 export async function deleteFavoriteById(id) {
