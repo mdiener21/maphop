@@ -12,6 +12,7 @@
 - Saved places are listed even when the map style fails to load. Their pins appear once a map style is available.
 - Tapping the map while adding a favorite no longer sets a route point. Add Favorite now cancels an unfinished route pick and keeps the points already set, and starting a route pick closes the favorite crosshair.
 - Signing in to favorite backup no longer removes favorites you save or import while it syncs, including from another tab, and no longer brings back favorites you delete meanwhile. If you are signed out before the sync ends, your local favorites stay in place and Settings says the sync did not finish.
+- When a route can't be calculated, the map now says so even if the menu is closed. Your points stay in place for another try, and an incomplete answer from the routing service no longer leaves a line on the map.
 
 ### Removed
 

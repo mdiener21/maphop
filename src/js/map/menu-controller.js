@@ -98,6 +98,7 @@ export function createMenuController({ menuShell, layerMenuButton, menuCloseButt
     return {
         close,
         initializeSections,
+        get isOpen() { return menuShell.classList.contains("is-open"); },
         setOpen,
         setSectionExpanded,
         toggle

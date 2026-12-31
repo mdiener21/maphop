@@ -162,6 +162,67 @@ test('desktop route reverses from the summary with the keyboard', async ({ page 
     await expect(reverse).toBeFocused();
 });
 
+test('a failed route shows a toast on the map and leaves only the pins', async ({ page }) => {
+    let response = { status: 500, json: {} };
+    await stubThirdPartyNetwork(page);
+    await page.route('https://api.heigit.org/**', async route => {
+        const { pathname } = new URL(route.request().url());
+        if (pathname === '/pelias/v1/reverse') {
+            await route.fulfill({ json: { features: [] } });
+        } else {
+            await route.fulfill(response);
+        }
+    });
+    await page.goto('/');
+    const map = page.locator('#map');
+    const toast = page.locator('#status');
+    const summary = page.locator('#routeSummary');
+    const failure = 'Could not calculate a route. Please try again.';
+    const line = [[14.26, 46.59], [14.27, 46.59]];
+    const answer = summaryTotals => ({ json: { features: [{
+        type: 'Feature', geometry: { type: 'LineString', coordinates: line }, properties: { summary: summaryTotals }
+    }] } });
+    const expectFailure = async () => {
+        await expect(toast).toHaveText(failure);
+        await expect(toast).toHaveClass(/is-visible/);
+        await expect(page.locator('#layerMenuButton')).toHaveAttribute('aria-expanded', 'false');
+        await expect(page.locator('.route-pin')).toHaveCount(2);
+        await expect(summary).toBeHidden();
+    };
+
+    // Map pick.
+    await page.locator('#layerMenuButton').click();
+    await page.locator('#routingSectionToggle').click();
+    await page.locator('#routeStartButton').click();
+    await map.click({ position: { x: 400, y: 360 } });
+    await page.locator('#routeDestinationButton').click();
+    await map.click({ position: { x: 700, y: 360 } });
+    await expectFailure();
+
+    // Nearby shortcut, answered with a line but no totals.
+    response = answer({});
+    await page.evaluate(() => { document.querySelector('#status').textContent = ''; });
+    await map.click({ position: { x: 600, y: 200 } });
+    await page.getByRole('button', { name: 'Route to here' }).click();
+    await expectFailure();
+
+    // Reopening Routing shows the same failure and no summary.
+    await page.locator('#layerMenuButton').click();
+    await page.locator('#routingSectionToggle').click();
+    await expect(page.locator('#routeStatus')).toHaveText(failure);
+    await expect(page.locator('#routeDistance')).toBeHidden();
+    await expect(summary).toBeHidden();
+
+    // The kept points can be retried; then a failed reversal removes the route again.
+    response = answer({ distance: 1200, duration: 600 });
+    await page.locator('#routeProfile').selectOption('foot-walking');
+    await expect(summary).toBeVisible();
+    await page.getByRole('button', { name: 'Close map controls' }).click();
+    response = answer({ distance: 1200 });
+    await summary.getByRole('button', { name: 'Reverse route' }).click();
+    await expectFailure();
+});
+
 test.describe('mobile routing', () => {
     test.use({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
 

@@ -136,6 +136,7 @@ const routingController = createRoutingController({
     panel: dom.routingPanel,
     summary: dom.routeSummary,
     beforeLayerId: locationBottomLayerId,
+    isMenuOpen: () => menuController.isOpen,
     onMenuClose: () => menuController.setOpen(false),
     onMenuOpen: () => window.setTimeout(() => {
         menuController.setOpen(true);
