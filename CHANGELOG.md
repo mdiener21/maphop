@@ -10,6 +10,7 @@
 
 - Maphop now opens offline after a single online visit, including the settings and legal pages and shared location links.
 - Saved places are listed even when the map style fails to load. Their pins appear once a map style is available.
+- Signing in to favorite backup no longer removes favorites you save or import while it syncs, including from another tab, and no longer brings back favorites you delete meanwhile. If you are signed out before the sync ends, your local favorites stay in place and Settings says the sync did not finish.
 
 ### Removed
 
@@ -492,7 +493,6 @@
 
 - Redundant Route action from the Routing view.
 
-=======
 ## [1.6.12] - 2026-09-10
 
 ### Added

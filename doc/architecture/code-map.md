@@ -46,6 +46,7 @@ This file is the low-context index for the codebase. Use it to find the right mo
 | Favorites JSON export/import validation | `src/js/favorite-transfer.js` |
 | Favorite elevation lookup and source-choice rules | `src/js/favorite-elevation.js` |
 | PocketBase auth, device ID, and favorite backup payloads | `src/js/favorite-cloud-store.js` |
+| Favorite sync at sign-in: upload, signed-in user checks, reconciliation | `src/js/favorite-sync.js` |
 
 ## Tests
 
@@ -66,6 +67,7 @@ This file is the low-context index for the codebase. Use it to find the right mo
 | Favorites transfer | `tests/unit/favorite-transfer.test.js` |
 | Favorite elevation | `tests/unit/favorite-elevation.test.js` |
 | Favorite PocketBase backup | `tests/unit/favorite-cloud-store.test.js` |
+| Favorite sync at sign-in | `tests/unit/favorite-sync.test.js`, `tests/e2e/settings-sync.spec.js` |
 | Location tracker | `tests/unit/location-tracker.test.js` |
 | Basic browser flows | `tests/e2e/app.spec.js` |
 | Favorite add / reload / delete flow | `tests/e2e/favorites.spec.js` |
