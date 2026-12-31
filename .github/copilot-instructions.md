@@ -12,7 +12,7 @@
 - Location display is implemented as a GeoJSON source plus three layers (`accuracy`, `heading`, `point`) in [src/js/location-tracker.js](../src/js/location-tracker.js); preserve that overlay model when changing geolocation behavior.
 - Favorites are stored locally in IndexedDB (`personal-map-db` / `favoriteLocations`) in [src/js/favorite-store.js](../src/js/favorite-store.js). Keep favorites local-first and avoid adding server dependencies.
 - Shared cross-page shell behavior such as version labeling lives in [src/js/page-shell.js](../src/js/page-shell.js).
-- The current deployment base path is `/`, reflected in [vite.config.js](../vite.config.js) and [src/manifest.webmanifest](../src/manifest.webmanifest). Update those references together if the deployment path changes.
+- The current deployment base path is `/`, reflected in [vite.config.js](../vite.config.js) and [src/public/manifest.webmanifest](../src/public/manifest.webmanifest). Update those references together if the deployment path changes.
 
 ## Build and Test
 - Use `npm run dev` for local development, `npm run build` for production output, and `npm run preview` to preview the built app.
@@ -20,7 +20,7 @@
 
 ## Project Conventions
 - Preserve the local-first, privacy-first intent stated in [README.md](../README.md): geolocation is optional, favorites stay in IndexedDB, and status copy should stay user-facing and concise.
-- Keep the production path assumptions consistent across [vite.config.js](../vite.config.js), [src/manifest.webmanifest](../src/manifest.webmanifest), and any service worker registration code.
+- Keep the production path assumptions consistent across [vite.config.js](../vite.config.js), [src/public/manifest.webmanifest](../src/public/manifest.webmanifest), and any service worker registration code.
 - When changing map switching, preserve the fallback behavior in `setBaseLayer()` so failed styles revert to the previous base layer.
 - Update [doc/spec/product-spec.md](../doc/spec/product-spec.md) whenever product behavior, architecture, user flows, or constraints change, and keep it aligned with [CHANGELOG.md](../CHANGELOG.md).
 - [src/js/tiles.json](../src/js/tiles.json) looks like a reference catalog of tile providers, not the active runtime config; the live app currently uses `baseMapConfigs` instead.

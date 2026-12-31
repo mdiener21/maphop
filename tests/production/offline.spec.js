@@ -97,6 +97,34 @@ test('one online visit is enough to reopen the app and its saved places offline'
     await expect(page).toHaveTitle('Legal | Maphop');
 });
 
+test('the manifest and every icon it lists are cached at install', async ({ page }) => {
+    await visitOnce(page);
+    const manifestUrl = await page.locator('link[rel="manifest"]').evaluate(link => link.href);
+    const manifest = await (await page.request.get(manifestUrl)).json();
+    const iconUrls = manifest.icons.map(({ src }) => new URL(src, manifestUrl).href);
+    expect(iconUrls.length).toBeGreaterThan(0);
+
+    for (const url of new Set(iconUrls)) {
+        const response = await page.request.get(url);
+        expect(response.status(), url).toBe(200);
+        expect(response.headers()['content-type'], url).toBe('image/png');
+    }
+    expect(await cachedUrls(page)).toEqual(expect.arrayContaining([manifestUrl, ...iconUrls]));
+    expect(new URL(manifest.start_url, manifestUrl).href).toBe(server.url + '/');
+    expect(new URL(manifest.scope, manifestUrl).href).toBe(server.url + '/');
+});
+
+for (const path of ['/settings.html', '/impressum.html']) {
+    test(`a first visit to ${path} makes the app available offline`, async ({ page }) => {
+        await page.goto(server.url + path);
+        await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 10_000 });
+        await server.stop();
+
+        await page.goto(server.url);
+        await expect(page.locator('#layerMenuButton')).toBeVisible();
+    });
+}
+
 test('a new build replaces the cached app only once it is completely downloaded', async ({ page }, testInfo) => {
     test.setTimeout(60_000);
     const nextDir = testInfo.outputPath('next-build');

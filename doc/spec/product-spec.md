@@ -27,8 +27,8 @@ Local-first, privacy-first PWA map viewer. No accounts required; optional Pocket
 | Geolocation | Geolocation API | Opt-in position tracking |
 | Elevation lookup | Open-Meteo Elevation API | Optional online fallback/comparison for favorite elevation |
 | Optional cloud backup | PocketBase JS SDK ^0.27.3 + `https://pb.kanvana.com` | Authenticated favorite backup to `maphop_favourites` |
-| Unit tests | Vitest ^4.1.2 + jsdom ^29.0.1 + fake-indexeddb ^6.2.5 | 111 tests |
-| E2E tests | Playwright ^1.65.1 (Firefox + Chromium) | 38 tests per browser |
+| Unit tests | Vitest ^4.1.2 + jsdom ^29.0.1 + fake-indexeddb ^6.2.5 | 292 tests |
+| E2E tests | Playwright ^1.65.1 (Firefox + Chromium) | 42 tests per browser |
 
 ---
 
@@ -49,12 +49,14 @@ src/
 ├── js/
 │   ├── maphop.js           Map page bootstrap and dependency wiring
 │   ├── location-tracker.js Geolocation state, geo-math, overlay rendering
-│   ├── favorite-store.js   IndexedDB CRUD for favorites
+│   ├── favorite-store.js   IndexedDB CRUD and sync reconciliation for favorites
 │   ├── favorite-elevation.js Device/Open-Meteo elevation choice rules
 │   ├── favorite-cloud-store.js PocketBase auth/device ID and remote favorite create
+│   ├── favorite-sync.js    Favorite sync at sign-in
 │   ├── favorite-transfer.js JSON import/export validation
 │   ├── settings.js         Settings page behavior
-│   ├── page-shell.js       Shared page title and version wiring
+│   ├── page-shell.js       Shared page title, version and service worker wiring
+│   ├── service-worker.js   SW registration
 │   ├── impressum.js
 │   └── map/
 │       ├── base-map-registry.js    Source-of-truth base map definitions and attribution metadata
@@ -66,16 +68,16 @@ src/
 │       ├── share-location.js       Share URL builder and query-param parser
 │       ├── menu-controller.js      Menu open/close and section state
 │       ├── install-prompt-controller.js PWA install prompt and iOS hint
-│       ├── dom.js                  Centralized map-page DOM lookups
-│       └── service-worker.js       SW registration
+│       └── dom.js                  Centralized map-page DOM lookups
 ├── public/
-│   └── sw.js               Service worker (network-first, scope /)
-├── images/                 App icons 72–512px (maskable variants)
-└── manifest.webmanifest    PWA manifest (standalone, portrait, scope /)
+│   ├── sw.js               Service worker (network-first, scope /)
+│   ├── manifest.webmanifest PWA manifest (standalone, portrait, scope /)
+│   └── images/             App icons 72–512px (maskable variants)
+└── images/                 Map style previews
 
 tests/
-├── unit/                   Vitest + jsdom (115 tests across 16 files)
-└── e2e/*.spec.js          Playwright Firefox + Chromium (38 tests each)
+├── unit/                   Vitest + jsdom (292 tests across 23 files)
+└── e2e/*.spec.js          Playwright Firefox + Chromium (42 tests each)
 
 doc/
 ├── architecture/code-map.md  Module ownership quick-navigation guide
@@ -104,6 +106,7 @@ doc/
 | `favorites-panel.js` | Favorites list, crosshair selection, naming modal, share/save/delete, map navigation |
 | `favorite-elevation.js` | Device/Open-Meteo elevation selection for saved favorites |
 | `favorite-cloud-store.js` | PocketBase client, auth state, local device ID, and remote favorite creation |
+| `favorite-sync.js` | Sync at sign-in: upload, signed-in user checks, cleanup of abandoned uploads; `favorite-store.js` reconciles the local rows |
 | `favorites-overlay.js` | GeoJSON source/layer, pin image, hover popup, toggle state, style-reload restore |
 | `menu-controller.js` | Menu visibility and section expansion state |
 | `share-location.js` | Build share URLs; parse incoming `lat`/`lng`/`z` query params |
@@ -277,7 +280,7 @@ The dot and arrow keep the same pixel size at every zoom and stay readable on li
 | Start URL / Scope | `/` |
 | Icons | 72, 128, 144, 192 (maskable), 512 (maskable) px |
 
-**Service worker:** registers at `/sw.js`, scope `/`, production only (HTTPS). During installation it caches the built app: the map, settings and legal pages with their JavaScript, CSS, map worker, manifest and icons, so the app opens offline after one completed online visit. Map style preview images are left out of the install cache to limit the first download. Strategy after installation: network-first for same-origin; cross-origin tile requests bypass cache. Old caches deleted on `activate`; `skipWaiting` + `clients.claim` takes control immediately.
+**Service worker:** registers at `/sw.js`, scope `/`, production only (HTTPS). During installation it caches the built app: the map, settings and legal pages with their JavaScript, CSS, map worker, manifest and icons, so the app opens offline after one completed online visit to any of these pages. Map style preview images are left out of the install cache to limit the first download. Strategy after installation: network-first for same-origin; cross-origin tile requests bypass cache. Old caches deleted on `activate`; `skipWaiting` + `clients.claim` takes control immediately.
 
 **Install prompts:**
 - **Android/Chrome**: `beforeinstallprompt` captured; glass-panel install banner (bottom) with Install + Dismiss.
@@ -437,7 +440,7 @@ This change covers request lifetime only. The existing routing controller interf
 - Every recalculation immediately removes the previous route geometry, distance/duration display, and summary. On failure, preserve the selected points and markers for retry and show the current calculation's failure status. When the menu is closed, also show the failure as a toast on the map.
 - A base-map style reload restores current accepted route geometry without invalidating the calculation or starting another request.
 
-**Implementation scope:** concentrate calculation ownership inside the existing routing module. Keep its public interface unchanged; avoid a forwarding module or generalized provider abstraction. Capture points/profile before sending a request and keep result presentation tied to those captured values.
+**Implementation scope:** concentrate calculation ownership inside the existing routing module. This earlier change left the module's public interface unchanged; the map selection hand-over in §4.5 (`cancelSelection`, `isSelecting`, `onSelectionStart`) was added since. Avoid a forwarding module or generalized provider abstraction. Capture points/profile before sending a request and keep result presentation tied to those captured values.
 
 **Acceptance checks:** delayed route success/failure cannot overwrite a newer calculation; Clear and Close suppress pending completions even after reopening; delayed location success/failure cannot override newer user choices; profile changes clear stale geometry and summary even if recalculation fails; accepted results still restore after a style reload. Retain existing routing and production rendering coverage.
 
@@ -652,8 +655,8 @@ Glass effect: `backdrop-filter: blur(18px) saturate(140%)`. Shadow: `0 18px 45px
 - Status toast uses `aria-live="polite"`.
 
 ### Testing
-- **Unit (Vitest + jsdom):** 115 tests across 16 files covering all pure-logic modules. Key decisions: `vi.resetModules()` + `new IDBFactory()` isolates IndexedDB per test; `vi.useFakeTimers()` drives the 15-minute idle timeout; `vi.mock('maplibre-gl')` stubs LngLatBounds for jsdom.
-- **E2E (Playwright, Firefox + Chromium):** 38 tests per browser covering page titles, DOM structure, menu interaction and navigation, plus the add/reload/delete favorite flow, the location marker, shared location links, base map default/persistence/gallery/style-failure revert, and the Settings export/import round trip. All third-party requests are stubbed. On WSL2/Linux, Chromium needs `playwright install-deps chromium` (for `libnspr4.so`); otherwise run `--project=firefox`.
+- **Unit (Vitest + jsdom):** 292 tests across 23 files covering all pure-logic modules. Key decisions: `vi.resetModules()` + `new IDBFactory()` isolates IndexedDB per test; `vi.useFakeTimers()` drives the 15-minute idle timeout; `vi.mock('maplibre-gl')` stubs LngLatBounds for jsdom.
+- **E2E (Playwright, Firefox + Chromium):** 42 tests per browser covering page titles, DOM structure, menu interaction and navigation, plus the add/reload/delete favorite flow, the location marker, shared location links, base map default/persistence/gallery/style-failure revert, the Settings export/import round trip, and favorite sync at sign-in. All third-party requests are stubbed. On WSL2/Linux, Chromium needs `playwright install-deps chromium` (for `libnspr4.so`); otherwise run `--project=firefox`.
 
 ### Offline Support
 - Service worker caches the app shell during installation, so the app launches offline after one completed online visit (§4.7).
@@ -720,7 +723,7 @@ Glass effect: `backdrop-filter: blur(18px) saturate(140%)`. Shadow: `0 18px 45px
 | Attribution | © panel shows correct provider credit; terrain suffix syncs with terrain state |
 | Compass | Appears on rotation or tilt; needle tracks north; tap resets bearing + pitch to 0° |
 | Architecture navigable | `doc/architecture/code-map.md` sufficient to locate owning module without reading `maphop.js` |
-| Unit tests pass | `npm test` exits 0, all 115 tests green |
+| Unit tests pass | `npm test` exits 0, all 292 tests green |
 | E2E tests pass | `pnpm test:e2e` exits 0 in Firefox and Chromium |
 
 ---

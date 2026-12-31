@@ -15,7 +15,7 @@ import { createInstallPromptController } from "./map/install-prompt-controller.j
 import { createMenuController } from "./map/menu-controller.js";
 import { createPlaceSearchController } from "./map/place-search-controller.js";
 import { createRoutingController } from "./map/routing-controller.js";
-import { registerScopedServiceWorker } from "./map/service-worker.js";
+import { registerScopedServiceWorker } from "./service-worker.js";
 import { parseSharedLocationFromUrl } from "./map/share-location.js";
 import { createStatusToast } from "./map/status-toast.js";
 import { createTerrainController } from "./map/terrain-controller.js";

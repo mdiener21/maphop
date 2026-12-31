@@ -164,6 +164,8 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
     let active = false;
     let selection = null;
     let draggedPointIndex = null;
+    // "selection" or "offline" while that message is showing, otherwise null.
+    let panelStatusKind = null;
     // Without sheet elements (e.g. other pages/tests) the sheet is a no-op.
     const sheet = summary
         ? createRouteSummarySheet({
@@ -174,6 +176,11 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
             onClear: clear
         })
         : { bottomInset: () => 0, destroy() {}, hide() {}, show() {} };
+
+    function setPanelStatus(message, kind = null) {
+        panel.status.textContent = message;
+        panelStatusKind = kind;
+    }
 
     function coordinates() {
         return start && destination ? [start, ...stops, destination] : [];
@@ -349,8 +356,15 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
         }
     }
 
+    // MapLibre has no style to return until sources can be added. isStyleLoaded() is no
+    // substitute: it also waits for tiles, so a route could go undrawn on a ready style.
+    function isStyleReady() {
+        return Boolean(map.getStyle());
+    }
+
+    // Before the style is ready nothing is drawn; ensureAfterStyleLoad draws the route then.
     function syncRoute() {
-        if (route.features.length) ensureOverlay();
+        if (route.features.length && isStyleReady()) ensureOverlay();
         map.getSource(routeSourceId)?.setData(route);
     }
 
@@ -417,21 +431,12 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
 
     function resetRoute() {
         invalidatePendingWork();
-        panel.status.textContent = "";
+        setPanelStatus("");
         removeRoute();
     }
 
-    // The style may still be loading; ensureAfterStyleLoad draws the accepted route then.
-    function drawAcceptedRoute() {
-        try {
-            syncRoute();
-        } catch (error) {
-            if (map.isStyleLoaded()) throw error;
-        }
-    }
-
-    function reportFailure(message, { fromSummary }) {
-        panel.status.textContent = message;
+    function reportFailure(message, { fromSummary, statusKind }) {
+        setPanelStatus(message, statusKind);
         if (fromSummary) {
             onStatus(message);
             return;
@@ -446,7 +451,7 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
         resetRoute();
         if (!active || !start || !destination || !apiKey) return;
         if (!navigator.onLine) {
-            reportFailure(offlineMessage, { fromSummary });
+            reportFailure(offlineMessage, { fromSummary, statusKind: "offline" });
             return;
         }
         const controller = new AbortController();
@@ -454,7 +459,7 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
         const profile = panel.profile.value;
         requestController = controller;
         const isCurrent = () => active && requestController === controller;
-        panel.status.textContent = fromSummary ? "Reversing route…" : "Finding route…";
+        setPanelStatus(fromSummary ? "Reversing route…" : "Finding route…");
         if (fromSummary) onStatus("Reversing route…");
         try {
             const response = await fetch(`https://api.heigit.org/openrouteservice/v2/directions/${profile}/geojson`, {
@@ -469,10 +474,10 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
             if (!isCurrent()) return;
             if (!isCompleteRoute(feature)) throw new Error("route unavailable");
             route = { type: "FeatureCollection", features: [feature] };
-            drawAcceptedRoute();
+            syncRoute();
             panel.distance.textContent = `Distance: ${formatDistance(feature.properties.summary.distance)}`;
             renderRouteDuration(panel.duration, formatRouteTime(profile, routeTotals(feature.properties)), "Time");
-            panel.status.textContent = "";
+            setPanelStatus("");
             syncFields();
             showSummary({ collapsed: true });
             // Only a freshly calculated route fits; style-reload re-renders go through syncRoute().
@@ -496,12 +501,12 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
 
     function beginSelection(type) {
         if (type === "destination" && !start) {
-            panel.status.textContent = "Select a start location first.";
+            setPanelStatus("Select a start location first.");
             return;
         }
         onSelectionStart?.();
         selection = type;
-        panel.status.textContent = selectionPrompt;
+        setPanelStatus(selectionPrompt, "selection");
         onMenuClose?.();
     }
 
@@ -509,7 +514,7 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
     function cancelSelection() {
         if (!selection) return;
         selection = null;
-        if (panel.status.textContent === selectionPrompt) panel.status.textContent = "";
+        if (panelStatusKind === "selection") setPanelStatus("");
     }
 
     function onMapClick(event) {
@@ -537,7 +542,7 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
         else destination = coordinate;
         refreshRoute();
         if (!destination) {
-            panel.status.textContent = "Now select a destination.";
+            setPanelStatus("Now select a destination.");
             onMenuOpen?.();
         }
     }
@@ -550,11 +555,11 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
         showSummary();
         if (!navigator.onLine) {
             // Reopening after an offline failure: the message was already shown.
-            if (panel.status.textContent === offlineMessage) return;
-            panel.status.textContent = offlineMessage;
+            if (panelStatusKind === "offline") return;
+            setPanelStatus(offlineMessage, "offline");
             onStatus(offlineMessage);
         } else if (!apiKey) {
-            panel.status.textContent = "Routing preview is ready. Add an API key to calculate routes.";
+            setPanelStatus("Routing preview is ready. Add an API key to calculate routes.");
             onStatus("Routing is not configured for this deployment.");
         }
     }
@@ -579,24 +584,24 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
         if (!active) return;
         locationRequest = null;
         if (!("geolocation" in navigator)) {
-            panel.status.textContent = "This browser does not support location access.";
+            setPanelStatus("This browser does not support location access.");
             return;
         }
         const request = {};
         locationRequest = request;
         const isCurrent = () => active && locationRequest === request;
-        panel.status.textContent = "Requesting your current location…";
+        setPanelStatus("Requesting your current location…");
         navigator.geolocation.getCurrentPosition(
             (position) => {
                 if (!isCurrent()) return;
                 start = [position.coords.longitude, position.coords.latitude];
                 refreshRoute();
-                if (!destination) panel.status.textContent = "Now select a destination.";
+                if (!destination) setPanelStatus("Now select a destination.");
             },
             () => {
                 if (!isCurrent()) return;
                 locationRequest = null;
-                panel.status.textContent = "Location access was denied or unavailable.";
+                setPanelStatus("Location access was denied or unavailable.");
             },
             { enableHighAccuracy: true, maximumAge: 15000, timeout: 15000 }
         );
