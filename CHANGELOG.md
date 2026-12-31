@@ -8,6 +8,16 @@
 
 ### Fixed
 
+### Removed
+
+## [2.0.35] - 2026-12-31
+
+### Added
+
+### Changed
+
+### Fixed
+
 - Maphop now opens offline after a single online visit, including the settings and legal pages and shared location links. The visit can start on any of these pages.
 - Installing Maphop now finds the app icon in every size. The install manifest pointed to missing files.
 - Saved places are listed even when the map style fails to load. Their pins appear once a map style is available.
