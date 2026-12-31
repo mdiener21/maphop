@@ -8,6 +8,9 @@
 
 ### Fixed
 
+- Maphop now opens offline after a single online visit, including the settings and legal pages and shared location links.
+- Saved places are listed even when the map style fails to load. Their pins appear once a map style is available.
+
 ### Removed
 
 ## [2.0.34] - 2026-12-31

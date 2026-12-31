@@ -33,6 +33,7 @@ This file is the low-context index for the codebase. Use it to find the right mo
 | Map-page DOM element lookup | `src/js/map/dom.js` |
 | Status toast behavior | `src/js/map/status-toast.js` |
 | Service worker registration gate | `src/js/map/service-worker.js` |
+| Offline app shell: install cache, updates, offline fallback | `src/public/sw.js`; its file list and cache version are filled in at build time by `scripts/offline-shell-plugin.js` |
 | Geolocation state, follow mode, idle timeout, and overlay drawing | `src/js/location-tracker.js` |
 | Favorite elevation selection from device/Open-Meteo data | `src/js/favorite-elevation.js` |
 | PocketBase favorite backup and device ID registration | `src/js/favorite-cloud-store.js` |
@@ -56,6 +57,7 @@ This file is the low-context index for the codebase. Use it to find the right mo
 | Menu controller | `tests/unit/menu-controller.test.js` |
 | Place search controller | `tests/unit/place-search-controller.test.js` |
 | Nearby-place panel and route/favorite click guards in a real browser | `tests/production/nearby-places.spec.js` |
+| First offline launch and updates with the real service worker | `tests/production/offline.spec.js` |
 | Routing controller and Route Summary Sheet (behaviour through `createRoutingController`) | `tests/unit/routing-controller.test.js` |
 | Route Summary Sheet module (`destroy()`) | `tests/unit/route-summary-sheet.test.js` |
 | Terrain controller | `tests/unit/terrain-controller.test.js` |
