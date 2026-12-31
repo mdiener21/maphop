@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- Tapping the map while adding a favorite no longer sets a route point. Add Favorite now cancels an unfinished route pick and keeps the points already set, and starting a route pick closes the favorite crosshair.
+
 ### Removed
 
 ## [2.0.34] - 2026-12-31

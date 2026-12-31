@@ -1018,4 +1018,46 @@ describe("routing controller", () => {
         expect(fetch).toHaveBeenCalledOnce();
     });
 
+    it.each(["start", "destination", "stop"])("cancels an unfinished %s pick without losing the route", async (type) => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => routeBody() }));
+        const { map, panel, controller, summary } = startRouting();
+        await vi.waitFor(() => expect(summary.root.hidden).toBe(false));
+        ({ start: panel.startField, destination: panel.destinationField, stop: panel.addStopButton })[type].click();
+        expect(panel.status.textContent).toBe("Tap a location on the map.");
+
+        controller.cancelSelection();
+        map.handlers.click({ lngLat: { lng: 9, lat: 9 } });
+        await settle();
+
+        expect(controller.isSelecting).toBe(false);
+        expect(panel.status.textContent).toBe("");
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(panel.pointsList.children).toHaveLength(2);
+        expect(summary.root.hidden).toBe(false);
+    });
+
+    it("keeps an unrelated routing status when a pick is cancelled", () => {
+        const panel = makePanel();
+        const controller = createRoutingController({ map: makeMap(), ...makeMaplibreMocks(), panel, apiKey: "test", onStatus: vi.fn() });
+        controller.open();
+        panel.startField.click();
+        panel.status.textContent = "Requesting your current location…";
+        controller.cancelSelection();
+        expect(panel.status.textContent).toBe("Requesting your current location…");
+    });
+
+    it("announces a route pick only when it begins", () => {
+        const panel = makePanel();
+        const map = makeMap();
+        const onSelectionStart = vi.fn();
+        const controller = createRoutingController({ map, ...makeMaplibreMocks(), panel, apiKey: "", onStatus: vi.fn(), onSelectionStart });
+        controller.open();
+        panel.destinationField.click();
+        expect(onSelectionStart).not.toHaveBeenCalled();
+        panel.startField.click();
+        expect(onSelectionStart).toHaveBeenCalledOnce();
+        map.handlers.click({ lngLat: { lng: 1, lat: 2 } });
+        panel.destinationField.click();
+        expect(onSelectionStart).toHaveBeenCalledTimes(2);
+    });
 });
