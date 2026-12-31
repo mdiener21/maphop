@@ -115,10 +115,11 @@ test('the preview gallery fits the available space and browsing stays local', as
     const count = await options.count();
     expect([11, 13]).toContain(count);
     await expect(gallery.getByRole('radio', { checked: true })).toHaveCount(1);
-    await expect(options.locator('svg[aria-hidden="true"]')).toHaveCount(count);
-    await expect.poll(() => options.locator('svg use').evaluateAll(nodes =>
-        nodes.filter(node => node.getBBox().width > 0).length
-    )).toBe(count);
+    const previews = options.locator('img[alt=""]');
+    await expect(previews).toHaveCount(count);
+    await expect.poll(() => previews.evaluateAll(images => images.every(image =>
+        image.complete && image.naturalWidth > 0
+    ))).toBe(true);
     for (const [width, height, columns] of [[320, 568, 1], [390, 844, 2], [700, 768, 1], [1280, 720, 2]]) {
         await page.setViewportSize({ width, height });
         await expect.poll(() => gallery.evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length)).toBe(columns);
@@ -138,12 +139,16 @@ test('the preview gallery fits the available space and browsing stays local', as
 test.describe('phone gallery', () => {
     test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-    test('a map can be selected by touch when the illustrations are unavailable', async ({ page }) => {
+    test('a map can be selected by touch when the previews are unavailable', async ({ page }) => {
         await stubThirdPartyNetwork(page);
-        await page.route('**/base-map-previews*.svg*', route => route.abort());
+        await page.route('**/base-map-previews/*.webp', route => route.abort());
         await page.goto('/');
         await openMenuSection(page, 'Map style');
-        await page.getByRole('radio', { name: 'USGS Topo · US only' }).tap();
+        const usgs = page.getByRole('radio', { name: 'USGS Topo · US only' });
+        await usgs.scrollIntoViewIfNeeded();
+        await expect(usgs.locator('img')).toHaveJSProperty('complete', true);
+        await expect(usgs.locator('img')).toHaveJSProperty('naturalWidth', 0);
+        await usgs.tap();
         await expect(page.locator('#attributionText')).toHaveText('USGS The National Map');
         expect(await storedBaseLayer(page)).toBe('usgs-topo');
     });

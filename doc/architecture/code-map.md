@@ -17,7 +17,7 @@ This file is the low-context index for the codebase. Use it to find the right mo
 |--------------------------|------------|
 | Base map providers, labels, or attribution metadata | `src/js/map/base-map-registry.js` |
 | Base map switching, rollback, or style-load timeout behavior | `src/js/map/base-layer-controller.js` |
-| Base map gallery preview artwork | `src/images/base-map-previews.svg` |
+| Base map gallery screenshots | `src/images/base-map-previews/`, refreshed with `scripts/capture-map-previews.js` |
 | Terrain and hillshade lifecycle | `src/js/map/terrain-controller.js` |
 | Attribution widget rendering or open/close state | `src/js/map/attribution-controller.js` |
 | Menu open state or expandable sections | `src/js/map/menu-controller.js` |

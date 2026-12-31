@@ -6,6 +6,8 @@
 
 ### Changed
 
+- Map style now shows screenshots of the actual maps. Compare the same part of Viktring across styles, with Boulder and Bern for the US and Swiss maps. Opening the gallery still makes no requests to inactive map providers.
+
 ### Fixed
 
 ### Removed
