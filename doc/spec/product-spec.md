@@ -215,6 +215,7 @@ The dot and arrow keep the same pixel size at every zoom and stay readable on li
 | Sort order | Newest-first |
 
 - **Add**: "Add Favorite" closes menu, enters crosshair selection mode over the live map. User pans/zooms; map center under crosshair is the target. "Save This Spot" captures center and opens naming modal (default name = current date). Confirm stores to IndexedDB; toast confirms. Cancel / `Escape` / backdrop click aborts.
+- **One map selection at a time**: starting Add Favorite cancels an unfinished route pick and keeps the route points already set. Starting a route pick cancels the favorite crosshair. While the crosshair is active, map taps trigger no directions or nearby-place requests.
 - **Elevation on save**: saved favorites include best-guess elevation in meters when available. If the device provides altitude and the selected point is within the latest GPS accuracy radius (minimum 30m) of the latest GPS fix, prefer the device value. When online, call `https://api.open-meteo.com/v1/elevation?latitude={latitude}&longitude={longitude}` for the selected coordinates. If both values exist and differ by more than `max(30m, deviceAltitudeAccuracy || 0)`, ask the user which value to save; default/recommended choice remains the device value. If the device value is unavailable or ineligible, use Open-Meteo when available. If the lookup fails or the app is offline, save the favorite without elevation rather than blocking the save.
 - **Navigate**: tapping a favorite eases to coordinates (650ms `easeTo`) and closes menu.
 - **List display**: the Favorites menu shows each favorite's name and stored elevation when available; latitude/longitude and fallback secondary text are not shown in the menu list.
@@ -276,7 +277,7 @@ The dot and arrow keep the same pixel size at every zoom and stay readable on li
 | Start URL / Scope | `/` |
 | Icons | 72, 128, 144, 192 (maskable), 512 (maskable) px |
 
-**Service worker:** registers at `/sw.js`, scope `/`, production only (HTTPS). Strategy: network-first for same-origin; cross-origin tile requests bypass cache. Old caches deleted on `activate`; `skipWaiting` + `clients.claim` takes control immediately.
+**Service worker:** registers at `/sw.js`, scope `/`, production only (HTTPS). During installation it caches the built app: the map, settings and legal pages with their JavaScript, CSS, map worker, manifest and icons, so the app opens offline after one completed online visit. Map style preview images are left out of the install cache to limit the first download. Strategy after installation: network-first for same-origin; cross-origin tile requests bypass cache. Old caches deleted on `activate`; `skipWaiting` + `clients.claim` takes control immediately.
 
 **Install prompts:**
 - **Android/Chrome**: `beforeinstallprompt` captured; glass-panel install banner (bottom) with Install + Dismiss.
@@ -379,7 +380,9 @@ Optional Settings-page feature for authenticated users. Before auth, IndexedDB i
 ```
 
 - Settings page shows a simple PocketBase sign-in control. The first implementation uses email/password inputs plus a single authenticate button; credentials are sent to PocketBase via `users.authWithPassword()`, the password field is cleared after every attempt, auth errors are shown generically, and raw auth failures are not logged to the console. Auth controls are disabled while a login request is in flight to prevent duplicate submissions.
-- After successful auth, the app creates or reuses a random local device ID in `localStorage`, uploads local favorites missing `pocketBaseId`, fetches all `maphop_favourites` records visible to the authenticated user, and replaces the local IndexedDB cache with that PocketBase snapshot.
+- After successful auth, the app creates or reuses a random local device ID in `localStorage`, uploads local favorites missing `pocketBaseId`, fetches all `maphop_favourites` records visible to the authenticated user, and reconciles the local IndexedDB cache with that PocketBase snapshot.
+- Before replacing local rows, sync confirms that the same user is still signed in. If not, local favorites stay untouched and Settings says the sync did not finish.
+- Reconciliation is one IndexedDB transaction. It keeps favorites added locally during the sync, including from another tab, and does not bring back favorites deleted during it. Kept favorites that are not backed up yet are uploaded at the next sign-in, and the status message gives their count.
 - When PocketBase auth is valid, new favorites create a `maphop_favourites` record first, then cache locally with the returned `pocketBaseId`.
 - When PocketBase auth is valid and a favorite has `pocketBaseId`, delete calls the PocketBase delete API first, then removes the local cached favorite.
 - If PocketBase create/delete fails after auth, the local cache is left unchanged and a user-facing status explains the remote operation failed.
@@ -417,6 +420,7 @@ When a route is successfully calculated, the route details appear in a summary s
 - **Close (×):** hides the sheet but keeps the route on the map. Re-opening the Routing panel or recalculating the route shows the sheet again.
 
 **Lifecycle:**
+- A route is accepted only when it has valid geometry, distance and duration. Otherwise the calculation fails and no line or summary appears.
 - Shown after each successful route calculation and replaced on recalculation (profile change, point drag, reorder, reverse, add or remove stop).
 - Hidden while a new route request is in flight, on route failure, on Clear, and when the routing panel is closed.
 - After the first successful route, the map fits to the route bounds automatically, once per new route.
@@ -430,7 +434,7 @@ This change covers request lifetime only. The existing routing controller interf
 - Changing points or profile, clearing the route, or closing routing invalidates earlier route calculations and pending routing location lookups. Starting another location lookup supersedes the previous lookup.
 - Invalidated work cannot change route geometry, markers, summary, or status, whether it completes successfully or fails. Closing and reopening routing does not make earlier work valid again.
 - Abort route requests where possible, and independently check that each completion still belongs to the current calculation after asynchronous work. Browser location lookups that cannot be aborted are ignored when invalidated.
-- Every recalculation immediately removes the previous route geometry, distance/duration display, and summary. On failure, preserve the selected points and markers for retry and show the current calculation's failure status.
+- Every recalculation immediately removes the previous route geometry, distance/duration display, and summary. On failure, preserve the selected points and markers for retry and show the current calculation's failure status. When the menu is closed, also show the failure as a toast on the map.
 - A base-map style reload restores current accepted route geometry without invalidating the calculation or starting another request.
 
 **Implementation scope:** concentrate calculation ownership inside the existing routing module. Keep its public interface unchanged; avoid a forwarding module or generalized provider abstraction. Capture points/profile before sending a request and keep result presentation tied to those captured values.
@@ -443,7 +447,7 @@ This change covers request lifetime only. The existing routing controller interf
 
 - Clicking/tapping an unclaimed map point sends its coordinates to ORS `/pelias/v1/reverse` with OSM sources, a 0.1 km radius, `venue,address,street` layers, and up to three matches. Display names, addresses, and available distances in a responsive details panel; never open a map-anchored popup or change the map view. Matches reporting distances beyond 100 metres are omitted.
 - The nearby panel uses the app’s dark styling: full-width at the bottom on phones (<700px), and a full-height sidebar docked flush left on desktop (≥700px), up to 360px wide (40vw in smaller windows). Desktop results scroll independently between the header and footer. Move desktop re-center and compass controls beside the sidebar; on phones lift map controls above the sheet. Temporarily hide an existing route summary while nearby places are visible; closing restores the route summary without changing route state.
-- Nearby Close, nearby Clear, and menu Clear remove the panel and pin and cancel pending work. A new click replaces the lookup; late results cannot overwrite newer clicks, typed searches, or clearing. Opening route or favorite selection dismisses nearby results. Those selection clicks and existing DOM/GeoJSON marker clicks do not start reverse lookups.
+- Nearby Close, nearby Clear, and menu Clear remove the panel and pin and cancel pending work. A new click replaces the lookup; late results cannot overwrite newer clicks, typed searches, or clearing. Opening route or favorite selection dismisses nearby results. Only one map selection is active at a time (§4.5). Those selection clicks and existing DOM/GeoJSON marker clicks do not start reverse lookups.
 - The nearby panel offers **Route from here** and **Route to here** for the pinned spot (not for individual listed places), as shortcuts for the Routing panel's on-map selection.
   - **Route from here** sets the routing start. With no destination, it opens Routing with "Now select a destination."; otherwise it recalculates the route, keeping stops.
   - **Route to here** is shown only when a routing start exists. It sets or replaces the destination, keeps stops, and recalculates the route.
@@ -533,7 +537,8 @@ Settings → enter PocketBase email/password → Authenticate
   → auth succeeds → app creates/reuses local device ID
   → uploads local favorites without pocketBaseId
   → fetches all PocketBase favorites for the signed-in user
-  → replaces IndexedDB cache with the remote snapshot
+  → confirms the same user is still signed in (otherwise local favorites stay untouched)
+  → reconciles IndexedDB with the remote snapshot, keeping favorites added during the sync
   → save favorite on map → PocketBase create succeeds → local cache row saved
   → delete favorite → PocketBase delete succeeds → local cache row removed
 ```
@@ -651,7 +656,8 @@ Glass effect: `backdrop-filter: blur(18px) saturate(140%)`. Shadow: `0 18px 45px
 - **E2E (Playwright, Firefox + Chromium):** 38 tests per browser covering page titles, DOM structure, menu interaction and navigation, plus the add/reload/delete favorite flow, the location marker, shared location links, base map default/persistence/gallery/style-failure revert, and the Settings export/import round trip. All third-party requests are stubbed. On WSL2/Linux, Chromium needs `playwright install-deps chromium` (for `libnspr4.so`); otherwise run `--project=firefox`.
 
 ### Offline Support
-- Service worker caches app shell for offline launch.
+- Service worker caches the app shell during installation, so the app launches offline after one completed online visit (§4.7).
+- Saved favorites are listed even when the map style fails to load; their map pins wait for the style.
 - Previously loaded tiles remain in browser cache.
 - Favorites and geolocation work fully offline.
 - Favorite saves work offline; elevation is omitted when no device-eligible value or network lookup is available.
@@ -702,9 +708,9 @@ Glass effect: `backdrop-filter: blur(18px) saturate(140%)`. Shadow: `0 18px 45px
 | Shared location receiver | Pin + banner on shared link load; "Add to Favorites" saves; dismiss removes pin/banner |
 | Favorites backup | Export produces valid GeoJSON; import accepts all 3 formats; duplicates skipped |
 | PocketBase backup | Authenticated Settings user gets a stable local device ID; each new local favorite creates one `maphop_favourites` record when online/authenticated; local saves continue when backup fails |
-| PocketBase-managed writes | After auth, login sync uploads local unsynced rows, pulls all same-user PocketBase favorites, replaces the local cache, and new saves/deletes use PocketBase first |
+| PocketBase-managed writes | After auth, login sync uploads local unsynced rows, pulls all same-user PocketBase favorites, reconciles the local cache without losing favorites added during the sync, and new saves/deletes use PocketBase first |
 | Favorites overlay | Pins toggle on/off; hover shows name popup; survives style switch; state persists |
-| Offline launch | App shell loads without network after first visit |
+| Offline launch | App shell and saved favorites load without network after one completed online visit |
 | PWA installable | Passes Lighthouse PWA installability checks |
 | Privacy preserved | Zero outbound requests except tile fetches; no cookies or analytics |
 | Mobile usable | All interactions work on touch with safe area support |
