@@ -58,3 +58,22 @@ test('cancelling the crosshair or the naming dialog saves nothing', async ({ pag
 
     expect(await readFavorites(page)).toEqual([]);
 });
+
+test('lists saved places when the map style never loads', async ({ page }) => {
+    await page.goto('/');
+    await openMenuSection(page, 'Saved places');
+    await page.getByRole('button', { name: 'Add favorite' }).click();
+    await page.getByRole('button', { name: 'Save This Spot' }).click();
+    await page.getByRole('textbox', { name: 'Favorite name' }).fill('No Map Spot');
+    await page.getByRole('button', { name: 'Save Favorite' }).click();
+    await expect(page.getByText('Saved No Map Spot.')).toBeVisible();
+
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.unrouteAll();
+    await stubThirdPartyNetwork(page, { failOpenFreeMapStyle: true });
+    await page.reload();
+    await openMenuSection(page, 'Saved places');
+    await expect(page.locator('.favorite-item', { hasText: 'No Map Spot' })).toHaveCount(1);
+    expect(pageErrors).toEqual([]);
+});

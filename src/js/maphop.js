@@ -331,12 +331,15 @@ dom.addSharedToFavoritesButton?.addEventListener("click", () => {
     });
 });
 
+// Saved places must be listed even if the map style never loads; the overlay keeps
+// them and draws their pins once the style is ready.
+favoritesPanel.loadFavorites();
+
 map.on("load", () => {
     restoreMapOverlays();
     favoritesOverlay.initToggleButton(dom.showFavoritesOnMapButton, dom.showFavoritesOnMapLabel);
     baseLayerController.updateLayerOptionState();
     refreshAttribution();
-    favoritesPanel.loadFavorites();
 
     if (sharedLocation) {
         const blobUrl = createPinImageData();
