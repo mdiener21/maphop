@@ -9,6 +9,7 @@ const routeOutlineLayerId = "walking-route-outline";
 const routeLineLayerId = "walking-route-line";
 const fitMarginPx = 40;
 const selectionPrompt = "Tap a location on the map.";
+const offlineMessage = "Routing needs an internet connection.";
 
 // Slope-aware on-device timings (ORS ignores slope). `estimate` returns seconds, or null
 // when ORS returned no usable elevation, in which case the ORS estimate is shown instead.
@@ -100,6 +101,32 @@ function lineCoordinates(geometry) {
     return [];
 }
 
+function isPosition(position) {
+    return Array.isArray(position)
+        && Number.isFinite(position[0]) && Math.abs(position[0]) <= 180
+        && Number.isFinite(position[1]) && Math.abs(position[1]) <= 90;
+}
+
+function isLine(positions) {
+    return Array.isArray(positions) && positions.length >= 2 && positions.every(isPosition);
+}
+
+function hasValidGeometry({ geometry }) {
+    if (geometry?.type === "LineString") return isLine(geometry.coordinates);
+    return geometry?.type === "MultiLineString" && Array.isArray(geometry.coordinates)
+        && geometry.coordinates.length > 0 && geometry.coordinates.every(isLine);
+}
+
+function isAmount(value) {
+    return Number.isFinite(value) && value >= 0;
+}
+
+// Elevation and segments are optional; the views have fallbacks for them.
+function isCompleteRoute(feature) {
+    const totals = feature?.properties?.summary;
+    return Boolean(totals) && isAmount(totals.distance) && isAmount(totals.duration) && hasValidGeometry(feature);
+}
+
 function routeBounds(feature) {
     const coordinates = lineCoordinates(feature?.geometry);
     if (!coordinates.length) return null;
@@ -125,7 +152,7 @@ function createPin(number, type) {
     return pin;
 }
 
-export function createRoutingController({ map, maplibregl, apiKey, panel, summary, beforeLayerId, onMenuClose, onMenuOpen, onSelectionStart, onStatus }) {
+export function createRoutingController({ map, maplibregl, apiKey, panel, summary, beforeLayerId, isMenuOpen = () => false, onMenuClose, onMenuOpen, onSelectionStart, onStatus }) {
     let start = null;
     let destination = null;
     let stops = [];
@@ -133,6 +160,7 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
     let route = emptyRoute();
     let requestController = null;
     let locationRequest = null;
+    let failureToastTimer = null;
     let active = false;
     let selection = null;
     let draggedPointIndex = null;
@@ -322,8 +350,7 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
     }
 
     function syncRoute() {
-        if (!route.features.length && !map.getSource(routeSourceId)) return;
-        ensureOverlay();
+        if (route.features.length) ensureOverlay();
         map.getSource(routeSourceId)?.setData(route);
     }
 
@@ -378,26 +405,48 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
         requestController?.abort();
         requestController = null;
         locationRequest = null;
+        window.clearTimeout(failureToastTimer);
     }
 
-    function resetRoute() {
-        invalidatePendingWork();
-        panel.status.textContent = "";
+    function removeRoute() {
         sheet.hide();
         route = emptyRoute();
         syncRoute();
         syncFields();
     }
 
+    function resetRoute() {
+        invalidatePendingWork();
+        panel.status.textContent = "";
+        removeRoute();
+    }
+
+    // The style may still be loading; ensureAfterStyleLoad draws the accepted route then.
+    function drawAcceptedRoute() {
+        try {
+            syncRoute();
+        } catch (error) {
+            if (map.isStyleLoaded()) throw error;
+        }
+    }
+
+    function reportFailure(message, { fromSummary }) {
+        panel.status.textContent = message;
+        if (fromSummary) {
+            onStatus(message);
+            return;
+        }
+        // Wait for the current tap to finish: it may still be closing the menu.
+        failureToastTimer = window.setTimeout(() => {
+            if (!isMenuOpen()) onStatus(message);
+        });
+    }
+
     async function requestRoute({ fromSummary = false } = {}) {
         resetRoute();
         if (!active || !start || !destination || !apiKey) return;
-        const reportStatus = (message) => {
-            panel.status.textContent = message;
-            if (fromSummary) onStatus(message);
-        };
         if (!navigator.onLine) {
-            reportStatus("Routing needs an internet connection.");
+            reportFailure(offlineMessage, { fromSummary });
             return;
         }
         const controller = new AbortController();
@@ -405,7 +454,8 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
         const profile = panel.profile.value;
         requestController = controller;
         const isCurrent = () => active && requestController === controller;
-        reportStatus(fromSummary ? "Reversing route…" : "Finding route…");
+        panel.status.textContent = fromSummary ? "Reversing route…" : "Finding route…";
+        if (fromSummary) onStatus("Reversing route…");
         try {
             const response = await fetch(`https://api.heigit.org/openrouteservice/v2/directions/${profile}/geojson`, {
                 method: "POST",
@@ -417,9 +467,9 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
             if (!response.ok) throw new Error("route request failed");
             const feature = (await response.json()).features?.[0];
             if (!isCurrent()) return;
-            if (!feature?.geometry) throw new Error("route unavailable");
+            if (!isCompleteRoute(feature)) throw new Error("route unavailable");
             route = { type: "FeatureCollection", features: [feature] };
-            syncRoute();
+            drawAcceptedRoute();
             panel.distance.textContent = `Distance: ${formatDistance(feature.properties.summary.distance)}`;
             renderRouteDuration(panel.duration, formatRouteTime(profile, routeTotals(feature.properties)), "Time");
             panel.status.textContent = "";
@@ -431,8 +481,8 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
             return true;
         } catch (error) {
             if (isCurrent() && error.name !== "AbortError") {
-                sheet.hide();
-                reportStatus("Could not calculate a route. Please try again.");
+                removeRoute();
+                reportFailure("Could not calculate a route. Please try again.", { fromSummary });
             }
         } finally {
             if (isCurrent()) requestController = null;
@@ -499,8 +549,10 @@ export function createRoutingController({ map, maplibregl, apiKey, panel, summar
         syncFields();
         showSummary();
         if (!navigator.onLine) {
-            panel.status.textContent = "Routing needs an internet connection.";
-            onStatus("Routing needs an internet connection.");
+            // Reopening after an offline failure: the message was already shown.
+            if (panel.status.textContent === offlineMessage) return;
+            panel.status.textContent = offlineMessage;
+            onStatus(offlineMessage);
         } else if (!apiKey) {
             panel.status.textContent = "Routing preview is ready. Add an API key to calculate routes.";
             onStatus("Routing is not configured for this deployment.");
