@@ -184,28 +184,12 @@ describe('createFavoriteCloudStore', () => {
         expect(client.deleteRecord).toHaveBeenCalledWith('record-id');
     });
 
-    it('uploads local favorites that do not already have a PocketBase id', async () => {
-        const client = createClient({ isValid: true });
-        client.create
-            .mockResolvedValueOnce({ id: 'record-a' })
-            .mockResolvedValueOnce({ id: 'record-c' });
-        const cloudStore = createFavoriteCloudStore({
-            client,
-            storage: createStorage(),
-            cryptoApi: { randomUUID: () => 'device-1' }
-        });
-        const markUploaded = vi.fn().mockResolvedValue(undefined);
+    it('refuses to read remote favorites when signed out', async () => {
+        const client = createClient({ isValid: false });
+        const cloudStore = createFavoriteCloudStore({ client, storage: createStorage() });
 
-        const result = await cloudStore.uploadMissingFavorites([
-            { id: 1, name: 'A', longitude: 14.1, latitude: 46.1 },
-            { id: 2, name: 'B', longitude: 14.2, latitude: 46.2, pocketBaseId: 'existing' },
-            { id: 3, name: 'C', longitude: 14.3, latitude: 46.3 }
-        ], markUploaded);
-
-        expect(client.create).toHaveBeenCalledTimes(2);
-        expect(markUploaded).toHaveBeenCalledWith(1, 'record-a');
-        expect(markUploaded).toHaveBeenCalledWith(3, 'record-c');
-        expect(result).toEqual({ uploadedCount: 2, skippedCount: 1 });
+        await expect(cloudStore.readFavorites()).rejects.toThrow();
+        expect(client.getFullList).not.toHaveBeenCalled();
     });
 
     it('reads remote favorites and maps them to local favorite records', async () => {
