@@ -148,6 +148,74 @@ describe('syncFavorites', () => {
         expect(await localNames()).toEqual([]);
     });
 
+    // Favorites upload newest first, so "Deleted" goes up before "Failing".
+    async function saveDeletedAndFailing() {
+        await localStore.saveFavorite(sample('Deleted', { createdAt: 2000 }));
+        await localStore.saveFavorite(sample('Failing'));
+    }
+
+    it.each([
+        ['a later upload', async (id) => {
+            if (id === 'pb-1') {
+                await deleteLocal('Deleted');
+                return;
+            }
+            remote.records.delete(id);
+            throw new Error('offline');
+        }, async () => {}],
+        ['the list request', (id) => (id === 'pb-1' ? deleteLocal('Deleted') : undefined), async () => {
+            throw new Error('offline');
+        }]
+    ])('removes the remote copy of a favorite deleted while uploading when %s fails', async (_label, beforeCreate, beforeList) => {
+        await saveDeletedAndFailing();
+        Object.assign(remote, { beforeCreate, beforeList });
+
+        await expect(sync()).rejects.toThrow('offline');
+        expect([...remote.records.values()].map((record) => record.name)).not.toContain('Deleted');
+
+        Object.assign(remote, { beforeCreate: async () => {}, beforeList: async () => {} });
+        await sync();
+        expect(await localNames()).toEqual(['Failing']);
+        expect([...remote.records.values()].map((record) => record.name)).toEqual(['Failing']);
+    });
+
+    it('leaves other remote records alone when the sync fails', async () => {
+        await localStore.saveFavorite(sample('Kept'));
+        await localStore.saveFavorite(sample('Backed up', { pocketBaseId: remote.add('Backed up') }));
+        remote.add('Only remote');
+        remote.beforeList = async () => {
+            await deleteLocal('Backed up');
+            throw new Error('offline');
+        };
+
+        await expect(sync()).rejects.toThrow('offline');
+
+        expect([...remote.records.values()].map((record) => record.name)).toEqual(['Backed up', 'Only remote', 'Kept']);
+    });
+
+    it('does not clean up after a failure once another user is signed in', async () => {
+        await localStore.saveFavorite(sample('Deleted'));
+        remote.beforeCreate = () => deleteLocal('Deleted');
+        remote.beforeList = async () => {
+            switchUser();
+            throw new Error('offline');
+        };
+
+        await expect(sync()).rejects.toThrow('offline');
+
+        expect(remote.records.size).toBe(1);
+    });
+
+    it('does not restore a backed-up favorite deleted while others upload', async () => {
+        await localStore.saveFavorite(sample('Deleted', { pocketBaseId: remote.add('Deleted') }));
+        await localStore.saveFavorite(sample('Uploading'));
+        remote.beforeCreate = () => deleteLocal('Deleted');
+
+        await sync();
+
+        expect(await localNames()).toEqual(['Uploading']);
+    });
+
     const signOut = () => remote.authStore.clear();
     const switchUser = () => {
         remote.authStore.record = { id: 'user-2' };

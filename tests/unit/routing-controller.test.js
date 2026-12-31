@@ -67,6 +67,7 @@ function makeMap() {
         getLayer: vi.fn(() => null),
         addSource: vi.fn((id, definition) => { sources.set(id, { ...source, definition }); }),
         addLayer: vi.fn(),
+        getStyle: () => ({}),
         fitBounds: vi.fn(),
         handlers,
         source
@@ -84,6 +85,7 @@ function makeStyleResetMap() {
         addSource: vi.fn((id, definition) => {
             sources.set(id, { definition, setData: vi.fn() });
         }),
+        getStyle: () => ({}),
         addLayer: vi.fn((definition) => { layers.set(definition.id, definition); }),
         fitBounds: vi.fn(),
         handlers,
@@ -1087,17 +1089,31 @@ describe("routing controller", () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => routeBody() }));
         const map = makeStyleResetMap();
         const addSource = map.addSource.getMockImplementation();
+        const getStyle = map.getStyle;
+        map.getStyle = () => undefined;
         map.isStyleLoaded = () => false;
         map.addSource.mockImplementation(() => { throw new Error("Style is not done loading."); });
         const { panel, controller, summary } = startRouting({ map });
         await settle();
         expect(panel.status.textContent).toBe("");
         expect(summary.root.hidden).toBe(false);
+        expect(() => controller.open()).not.toThrow();
 
+        map.getStyle = getStyle;
         map.addSource.mockImplementation(addSource);
         controller.ensureAfterStyleLoad();
         expect(map.source("walking-route").definition.data.features).toHaveLength(1);
         expect(fetch).toHaveBeenCalledOnce();
+    });
+
+    it("draws a route on a ready style while its tiles are still loading", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => routeBody() }));
+        const map = makeStyleResetMap();
+        map.isStyleLoaded = () => false;
+        const { summary } = startRouting({ map });
+        await settle();
+        expect(map.source("walking-route").definition.data.features).toHaveLength(1);
+        expect(summary.root.hidden).toBe(false);
     });
 
     it("keeps a location lookup started during a calculation that then fails", async () => {
@@ -1119,7 +1135,7 @@ describe("routing controller", () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => routeBody() }));
         const map = makeStyleResetMap();
         const addLayer = map.addLayer.getMockImplementation();
-        map.isStyleLoaded = () => true;
+        map.isStyleLoaded = () => false;
         map.addLayer.mockImplementation(() => { throw new Error("drawing failed"); });
         const { panel, controller, summary } = startRouting({ map });
         await settle();
@@ -1257,11 +1273,12 @@ describe("routing controller", () => {
     });
 
     it("keeps an unrelated routing status when a pick is cancelled", () => {
+        vi.stubGlobal("navigator", { onLine: true, geolocation: { getCurrentPosition: vi.fn() } });
         const panel = makePanel();
         const controller = createRoutingController({ map: makeMap(), ...makeMaplibreMocks(), panel, apiKey: "test", onStatus: vi.fn() });
         controller.open();
         panel.startField.click();
-        panel.status.textContent = "Requesting your current location…";
+        panel.currentLocationButton.click();
         controller.cancelSelection();
         expect(panel.status.textContent).toBe("Requesting your current location…");
     });

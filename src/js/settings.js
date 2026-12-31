@@ -1,12 +1,6 @@
 import { setupFavoriteTransfer } from "./favorite-transfer.js";
 import { createFavoriteCloudStore } from "./favorite-cloud-store.js";
 import * as favoriteStore from "./favorite-store.js";
-import {
-    getFavoritesForExport,
-    importFavorites,
-    isFavoritesStorageAvailable,
-    readFavorites
-} from "./favorite-store.js";
 import { syncFavorites } from "./favorite-sync.js";
 import { initializePageShell } from "./page-shell.js";
 
@@ -30,14 +24,14 @@ function setStatus(message) {
 }
 
 async function refreshFavoritesCount() {
-    if (!isFavoritesStorageAvailable()) {
+    if (!favoriteStore.isFavoritesStorageAvailable()) {
         favoritesCountElement.textContent = "Unavailable";
         setStatus("IndexedDB is not available in this browser.");
         return;
     }
 
     try {
-        const favorites = await readFavorites();
+        const favorites = await favoriteStore.readFavorites();
         favoritesCountElement.textContent = String(favorites.length);
     } catch (error) {
         favoritesCountElement.textContent = "Error";
@@ -117,9 +111,9 @@ setupFavoriteTransfer({
     exportButton: exportFavoritesButton,
     importButton: importFavoritesButton,
     importInput: importFavoritesInput,
-    onExportFavorites: getFavoritesForExport,
+    onExportFavorites: favoriteStore.getFavoritesForExport,
     onImportFavorites: async (favorites) => {
-        const result = await importFavorites(favorites);
+        const result = await favoriteStore.importFavorites(favorites);
         await refreshFavoritesCount();
         return result;
     },
