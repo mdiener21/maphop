@@ -88,6 +88,18 @@ describe("createFavoritesOverlay", () => {
         }
     });
 
+    it("keeps favorites that arrive before the style and draws them once it is ready", () => {
+        const map = makeMap();
+        const overlay = createFavoritesOverlay(map);
+
+        overlay.update([{ name: "Early", longitude: 14, latitude: 46 }]);
+        expect(map.addSource).not.toHaveBeenCalled();
+
+        overlay.ensureAfterStyleLoad();
+        const [, source] = map.addSource.mock.calls[0];
+        expect(source.data.features.map(({ properties }) => properties.name)).toEqual(["Early"]);
+    });
+
     it("recognizes visible favorite pins so map inspection can leave their clicks alone", () => {
         const map = makeMap();
         map.queryRenderedFeatures = vi.fn(() => [{ id: "favorite" }]);
